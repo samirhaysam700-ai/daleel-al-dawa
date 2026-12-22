@@ -320,8 +320,10 @@ class DrugApiService {
           .trim();
       final key = cleaned.toLowerCase();
       if (cleaned.length < 3 || seen.contains(key)) return;
-      if (_noiseWords.contains(key)) return;
-      if (_isBoilerplateLine(key)) return;
+      if (!_barcodeRegex.hasMatch(cleaned)) {
+        if (_noiseWords.contains(key)) return;
+        if (_isBoilerplateLine(key)) return;
+      }
       seen.add(key);
       candidates.add(cleaned);
     }
