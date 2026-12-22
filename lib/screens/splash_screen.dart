@@ -29,7 +29,7 @@ class _SplashScreenState extends State<SplashScreen>
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeIn);
     _ctrl.forward();
 
-    Future.delayed(const Duration(milliseconds: 1700), () {
+    Future.delayed(const Duration(milliseconds: 1550), () {
       if (mounted) widget.onFinished();
     });
   }
@@ -43,10 +43,13 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgTop = isDark ? const Color(0xFF0A1628) : const Color(0xFFEAF3FF);
-    final bgBottom = isDark ? const Color(0xFF13294B) : const Color(0xFFFFFFFF);
-    final titleColor = isDark ? Colors.white : AppPalette.lightText;
-    final subtitleColor = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+    final gradientColors = isDark
+        ? const [Color(0xFF04201A), Color(0xFF084236), Color(0xFF0D6452)]
+        : const [
+            AppPalette.primaryDark,
+            AppPalette.primary,
+            AppPalette.primaryLight,
+          ];
 
     return Scaffold(
       body: Container(
@@ -54,9 +57,9 @@ class _SplashScreenState extends State<SplashScreen>
         height: double.infinity,
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [bgTop, bgBottom],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: gradientColors,
           ),
         ),
         child: SafeArea(
@@ -74,10 +77,14 @@ class _SplashScreenState extends State<SplashScreen>
                         width: 112,
                         height: 112,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(28),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.32),
+                            width: 2,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppPalette.primaryBlue.withValues(alpha: 0.42),
+                              color: Colors.black.withValues(alpha: 0.28),
                               blurRadius: 28,
                               offset: const Offset(0, 12),
                             ),
@@ -90,22 +97,22 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
                       const SizedBox(height: 22),
-                      Text(
+                      const Text(
                         'دليل الدواء',
                         style: TextStyle(
-                          fontSize: 30,
+                          fontSize: 31,
                           fontWeight: FontWeight.w900,
-                          color: titleColor,
+                          color: Colors.white,
                           letterSpacing: 0.2,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'دليل الأدوية المصرية بالأسعار والبدائل',
+                        'دليل الأدوية المصرية ومنبّه الجرعات الذكي',
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: subtitleColor,
+                          color: Colors.white.withValues(alpha: 0.88),
                         ),
                       ),
                     ],
@@ -122,7 +129,7 @@ class _SplashScreenState extends State<SplashScreen>
                       height: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.6,
-                        color: AppPalette.primaryBlue,
+                        color: Colors.white.withValues(alpha: 0.9),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -130,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen>
                       AppVersion.displayLabel,
                       style: TextStyle(
                         fontSize: 12,
-                        color: subtitleColor,
+                        color: Colors.white.withValues(alpha: 0.78),
                         fontWeight: FontWeight.w600,
                       ),
                     ),

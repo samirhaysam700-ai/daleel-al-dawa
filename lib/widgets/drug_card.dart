@@ -36,14 +36,14 @@ class DrugCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: border, width: 1),
         boxShadow: isDark
             ? null
             : [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
+                  color: AppPalette.primary.withValues(alpha: 0.05),
+                  blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
               ],

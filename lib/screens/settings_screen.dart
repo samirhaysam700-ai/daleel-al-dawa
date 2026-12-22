@@ -7,6 +7,8 @@ import '../services/app_version.dart';
 import '../services/ocr_service.dart';
 import '../services/theme_service.dart';
 import '../theme/app_theme.dart';
+import 'alarm_sound_sheet.dart';
+import 'permissions_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppUpdateService updater;
@@ -224,6 +226,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       border: border,
                       textPrimary: textPrimary,
                       textMuted: textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Section 1.5: Joraa Medication Alarm Settings
+              _sectionHeader(Icons.alarm_on_rounded, 'منبّه الجرعات (جرعة)'),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      onTap: () => PermissionsSheet.show(context),
+                      leading: CircleAvatar(
+                        backgroundColor: isDark
+                            ? AppPalette.darkNavIndicator
+                            : AppPalette.primaryContainer,
+                        child: Icon(
+                          Icons.shield_rounded,
+                          color: isDark ? AppPalette.secondary : AppPalette.primary,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        'أذونات عمل المنبه وتجربة الرنين',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary),
+                      ),
+                      subtitle: Text(
+                        'لضمان الرنين فوق شاشة القفل والعودة كل 5 دقائق',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                      trailing: Icon(Icons.chevron_left_rounded, color: textMuted),
+                    ),
+                    Divider(height: 1, color: border, indent: 16, endIndent: 16),
+                    ListTile(
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+                      ),
+                      onTap: () => AlarmSoundSheet.show(context),
+                      leading: CircleAvatar(
+                        backgroundColor: isDark
+                            ? AppPalette.darkNavIndicator
+                            : AppPalette.primaryContainer,
+                        child: Icon(
+                          Icons.music_note_rounded,
+                          color: isDark ? AppPalette.secondary : AppPalette.primary,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        'صوت المنبه والاهتزاز',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary),
+                      ),
+                      subtitle: Text(
+                        'اختر نغمة مدمجة أو نغمة من موبايلك أو ملف MP3',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                      trailing: Icon(Icons.chevron_left_rounded, color: textMuted),
                     ),
                   ],
                 ),

@@ -6,8 +6,10 @@ import 'package:share_plus/share_plus.dart';
 import '../data/clinical_monographs.dart';
 import '../models/drug.dart';
 import '../services/local_storage_service.dart';
+import '../services/smart_dosage_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_banner_widget.dart';
+import 'medication_form_screen.dart';
 
 class DrugDetailScreen extends StatefulWidget {
   final Drug drug;
@@ -120,15 +122,11 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
 
             return CustomScrollView(
               slivers: [
-                // Full-width Blue Gradient Hero Header (inspired by Daleel Al-Dawa Al-Shamel)
+                // Full-width Joraa Emerald Gradient Hero Header
                 SliverToBoxAdapter(
                   child: Container(
                     decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                        colors: [Color(0xFF1976D2), Color(0xFF0D47A1)],
-                      ),
+                      gradient: AppPalette.heroGradient,
                       borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
                     ),
                     child: SafeArea(
@@ -291,6 +289,59 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                               const SizedBox(height: 10),
                               _heroChip(Icons.science_rounded, drug.active, ltr: true, fullWidth: true),
                             ],
+
+                            // Quick Add to Smart Dose Reminder (Joraa) CTA right from Drug Details!
+                            const SizedBox(height: 14),
+                            Builder(
+                              builder: (_) {
+                                final smart = SmartDosageEngine.analyze(drug);
+                                return SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton.icon(
+                                    onPressed: () async {
+                                      final saved = await Navigator.of(context).push<bool>(
+                                        MaterialPageRoute(
+                                          builder: (_) => MedicationFormScreen(
+                                            storage: widget.storage,
+                                            initialDrug: drug,
+                                          ),
+                                        ),
+                                      );
+                                      if (saved == true && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'تم ضبط منبّه جرعات «${drug.displayName}» بنجاح ✓',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: Colors.white,
+                                      foregroundColor: AppPalette.primaryDark,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 14,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.alarm_add_rounded, size: 21),
+                                    label: Text(
+                                      'ضبط منبّه الجرعات (${smart.frequencyLabel} • ${smart.mealTiming.label})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),

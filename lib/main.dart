@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'screens/doses_screen.dart';
 import 'screens/favorites_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/search_screen.dart';
@@ -39,6 +40,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
   bool _updateDialogShown = false;
   bool _readyDialogShown = false;
   int _tabIndex = 0;
+  int _activeDosesCount = 0;
 
   @override
   void initState() {
@@ -330,6 +332,14 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                       index: _tabIndex,
                       children: [
                         SearchScreen(storage: _storage, externalQuery: _externalQuery),
+                        DosesScreen(
+                          storage: _storage,
+                          onActiveCountChanged: (cnt) {
+                            if (mounted && cnt != _activeDosesCount) {
+                              setState(() => _activeDosesCount = cnt);
+                            }
+                          },
+                        ),
                         FavoritesScreen(
                           storage: _storage,
                           onSearchAlternatives: _jumpToSearch,
@@ -358,6 +368,21 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                                 icon: Icon(Icons.search_rounded),
                                 label: 'الرئيسية',
                               ),
+                              NavigationDestination(
+                                icon: Badge(
+                                  isLabelVisible: _activeDosesCount > 0,
+                                  backgroundColor: AppPalette.waitingAccent,
+                                  label: Text('$_activeDosesCount'),
+                                  child: const Icon(Icons.medication_liquid_outlined),
+                                ),
+                                selectedIcon: Badge(
+                                  isLabelVisible: _activeDosesCount > 0,
+                                  backgroundColor: AppPalette.waitingAccent,
+                                  label: Text('$_activeDosesCount'),
+                                  child: const Icon(Icons.medication_liquid_rounded),
+                                ),
+                                label: 'جرعتي',
+                              ),
                               const NavigationDestination(
                                 icon: Icon(Icons.favorite_outline_rounded),
                                 selectedIcon: Icon(Icons.favorite_rounded),
@@ -365,20 +390,20 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                               ),
                               const NavigationDestination(
                                 icon: Icon(Icons.history_rounded),
-                                label: 'سجل البحث',
+                                label: 'السجل',
                               ),
                               NavigationDestination(
                                 icon: Badge(
                                   isLabelVisible: _updater.hasUpdate,
                                   backgroundColor: _updater.hasReadyUpdate
-                                      ? const Color(0xFF1B8A5A)
+                                      ? AppPalette.takenAccent
                                       : null,
                                   child: const Icon(Icons.settings_outlined),
                                 ),
                                 selectedIcon: Badge(
                                   isLabelVisible: _updater.hasUpdate,
                                   backgroundColor: _updater.hasReadyUpdate
-                                      ? const Color(0xFF1B8A5A)
+                                      ? AppPalette.takenAccent
                                       : null,
                                   child: const Icon(Icons.settings_rounded),
                                 ),

@@ -1,16 +1,31 @@
 package com.samirhaysam.daleelaldawa
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileInputStream
@@ -19,14 +34,25 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val OCR_CHANNEL = "com.samirhaysam.daleelaldawa/ocr"
         private const val UPDATER_CHANNEL = "com.samirhaysam.daleelaldawa/updater"
+        private const val ALARMS_CHANNEL = "com.samirhaysam.daleelaldawa/alarms"
+        private const val ALARM_EVENTS_CHANNEL = "com.samirhaysam.daleelaldawa/alarm_events"
         private const val REQ_POST_NOTIFICATIONS = 9001
+        private const val REQ_ALARM_NOTIFICATIONS = 4401
+        private const val REQ_PICK_RINGTONE = 4402
+        private const val REQ_PICK_AUDIO_FILE = 4403
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var updaterChannel: MethodChannel? = null
+    private var alarmEventSink: EventChannel.EventSink? = null
+    private var pendingNotifResult: MethodChannel.Result? = null
+    private var pendingSoundResult: MethodChannel.Result? = null
+    private var previewPlayer: MediaPlayer? = null
     @Volatile private var pendingInstallFromNotification = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AlarmScheduler.ensureNotificationChannels(this)
         handleUpdateNotificationIntent(intent)
     }
 
@@ -36,6 +62,7 @@ class MainActivity : FlutterActivity() {
         if (handleUpdateNotificationIntent(intent)) {
             updaterChannel?.invokeMethod("onInstallFromNotification", null)
         }
+        AlarmEventBus.emitRefresh()
     }
 
     private fun handleUpdateNotificationIntent(intent: Intent?): Boolean {
@@ -145,7 +172,6 @@ class MainActivity : FlutterActivity() {
                         return@setMethodCallHandler
                     }
 
-                    // Already downloaded & verified? Return immediately without starting download!
                     val existing = UpdateManager.getReadyUpdate(applicationContext)
                     if (existing != null && UpdateManager.compareSemVer(existing.versionName, versionName) >= 0) {
                         result.success("already_ready")
@@ -325,5 +351,505 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // 3. Joraa Medication Alarm & 5-Minute Repeat Reminder Channels
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, ALARM_EVENTS_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    alarmEventSink = events
+                    AlarmEventBus.listener = {
+                        mainHandler.post {
+                            alarmEventSink?.success("refresh")
+                        }
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    AlarmEventBus.listener = null
+                    alarmEventSink = null
+                }
+            })
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ALARMS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                try {
+                    val db = JoraaDatabase.getInstance(this)
+                    when (call.method) {
+                        "getMedications" -> {
+                            result.success(db.getAllMedications().map { it.toMap() })
+                        }
+
+                        "saveMedication" -> {
+                            val id = (call.argument<Number>("id"))?.toLong()
+                            val name = call.argument<String>("name") ?: ""
+                            val dose = call.argument<String>("dose") ?: ""
+                            @Suppress("UNCHECKED_CAST")
+                            val times = (call.argument<List<String>>("times")) ?: emptyList()
+                            val rawTimeSounds = call.argument<Map<String, Any?>>("timeSounds") ?: emptyMap()
+                            val timeSounds = mutableMapOf<String, Map<String, Any?>>()
+                            for ((k, v) in rawTimeSounds) {
+                                val vm = v as? Map<*, *> ?: continue
+                                val inner = mutableMapOf<String, Any?>()
+                                for ((sk, sv) in vm) {
+                                    if (sk != null) inner[sk.toString()] = sv
+                                }
+                                timeSounds[k] = inner
+                            }
+                            val mealTiming = call.argument<String>("mealTiming") ?: "anytime"
+                            val guidance = call.argument<String>("guidance") ?: ""
+                            val drugImageUrl = call.argument<String>("drugImageUrl") ?: ""
+                            val daysMask = call.argument<Int>("daysMask") ?: 127
+                            val startDate = call.argument<String>("startDate")
+                            val endDate = call.argument<String>("endDate")
+                            val enabled = call.argument<Boolean>("enabled") ?: true
+
+                            if (name.trim().isEmpty() || dose.trim().isEmpty() || times.isEmpty() || daysMask == 0) {
+                                result.error("INVALID_INPUT", "برجاء استكمال بيانات العلاج", null)
+                                return@setMethodCallHandler
+                            }
+
+                            val saved = db.saveMedication(
+                                id = id,
+                                name = name,
+                                dose = dose,
+                                times = times,
+                                timeSounds = timeSounds,
+                                mealTiming = mealTiming,
+                                guidance = guidance,
+                                drugImageUrl = drugImageUrl,
+                                daysMask = daysMask,
+                                startDate = startDate,
+                                endDate = endDate,
+                                enabled = enabled,
+                            )
+                            AlarmScheduler.scheduleNextForMedication(this, saved)
+                            AlarmScheduler.notifyStateChanged(this, null, "med_saved")
+                            result.success(saved.toMap())
+                        }
+
+                        "toggleMedication" -> {
+                            val id = (call.argument<Number>("id"))?.toLong() ?: -1L
+                            val enabled = call.argument<Boolean>("enabled") ?: true
+                            val med = db.toggleMedication(id, enabled)
+                            if (med != null) {
+                                if (enabled) {
+                                    AlarmScheduler.scheduleNextForMedication(this, med)
+                                } else {
+                                    AlarmScheduler.cancelMedicationInitialAlarm(this, med.id)
+                                }
+                            }
+                            AlarmScheduler.notifyStateChanged(this, null, "med_toggled")
+                            result.success(med?.toMap())
+                        }
+
+                        "deleteMedication" -> {
+                            val id = (call.argument<Number>("id"))?.toLong() ?: -1L
+                            AlarmScheduler.cancelMedicationInitialAlarm(this, id)
+                            val activeKeys = db.deleteMedication(id)
+                            for (key in activeKeys) {
+                                AlarmScheduler.cancelRepeatForDose(this, key)
+                                AlarmScheduler.cancelDoseNotifications(this, key)
+                            }
+                            AlarmForegroundService.stopMultipleDoses(activeKeys)
+                            AlarmScheduler.notifyStateChanged(this, null, "med_deleted")
+                            result.success(true)
+                        }
+
+                        "getTodayDoses" -> {
+                            result.success(db.getTodayDoses().map { it.toMap() })
+                        }
+
+                        "getHistoryDoses" -> {
+                            val filter = call.argument<String>("filter")
+                            result.success(db.getHistoryDoses(filter).map { it.toMap() })
+                        }
+
+                        "getDashboardStats" -> {
+                            result.success(db.getDashboardStats())
+                        }
+
+                        "markDoseTaken" -> {
+                            val doseKey = call.argument<String>("doseKey") ?: ""
+                            val transitioned = db.markDoseTaken(doseKey)
+                            AlarmScheduler.cancelRepeatForDose(this, doseKey)
+                            AlarmScheduler.cancelDoseNotifications(this, doseKey)
+                            AlarmForegroundService.stopDoseIfActive(doseKey)
+                            AlarmScheduler.notifyStateChanged(this, doseKey, "taken")
+                            result.success(transitioned)
+                        }
+
+                        "snoozeDose" -> {
+                            val doseKey = call.argument<String>("doseKey") ?: ""
+                            AlarmForegroundService.stopDoseIfActive(doseKey)
+                            AlarmScheduler.cancelDoseNotifications(this, doseKey)
+                            AlarmScheduler.rescheduleRepeatWithCutoff(
+                                context = this,
+                                doseKey = doseKey,
+                                incrementSnooze = true,
+                            )
+                            result.success(true)
+                        }
+
+                        "getPermissionStatus" -> {
+                            result.success(getPermissionStatusMap())
+                        }
+
+                        "requestNotificationPermission" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    this,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    result.success(true)
+                                } else {
+                                    pendingNotifResult = result
+                                    ActivityCompat.requestPermissions(
+                                        this,
+                                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                        REQ_ALARM_NOTIFICATIONS
+                                    )
+                                }
+                            } else {
+                                val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+                                if (!enabled) openNotificationSettings()
+                                result.success(enabled)
+                            }
+                        }
+
+                        "openNotificationSettings" -> {
+                            openNotificationSettings()
+                            result.success(true)
+                        }
+
+                        "openExactAlarmSettings" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                try {
+                                    val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                        data = Uri.parse("package:$packageName")
+                                    }
+                                    startActivity(intent)
+                                } catch (_: Exception) {
+                                    openAppDetailsSettings()
+                                }
+                            }
+                            result.success(true)
+                        }
+
+                        "openFullScreenIntentSettings" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                try {
+                                    val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                        data = Uri.parse("package:$packageName")
+                                    }
+                                    startActivity(intent)
+                                } catch (_: Exception) {
+                                    openAppDetailsSettings()
+                                }
+                            } else {
+                                openNotificationSettings()
+                            }
+                            result.success(true)
+                        }
+
+                        "requestIgnoreBatteryOptimizations" -> {
+                            requestBatteryExemption()
+                            result.success(true)
+                        }
+
+                        "openAppSettings" -> {
+                            openAppDetailsSettings()
+                            result.success(true)
+                        }
+
+                        "triggerTestAlarm" -> {
+                            val delay = call.argument<Int>("delaySeconds") ?: 3
+                            AlarmScheduler.scheduleTestAlarm(this, delay)
+                            result.success(true)
+                        }
+
+                        "getSoundSettings" -> {
+                            result.success(AlarmSoundPrefs.toSettingsMap(this))
+                        }
+
+                        "setGlobalSound" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val soundMap = (call.argument<Map<String, Any?>>("sound")) ?: emptyMap()
+                            AlarmSoundPrefs.setGlobalSound(this, soundMap)
+                            result.success(AlarmSoundPrefs.toSettingsMap(this))
+                        }
+
+                        "setVibrationEnabled" -> {
+                            val enabled = call.argument<Boolean>("enabled") ?: true
+                            AlarmSoundPrefs.setVibrationEnabled(this, enabled)
+                            result.success(AlarmSoundPrefs.toSettingsMap(this))
+                        }
+
+                        "resetCustomSound" -> {
+                            stopPreviewSound()
+                            AlarmSoundPrefs.setGlobalSound(
+                                this,
+                                mapOf(
+                                    "type" to "default",
+                                    "id" to "default",
+                                    "label" to "النغمة الافتراضية للمنبه",
+                                )
+                            )
+                            result.success(AlarmSoundPrefs.toSettingsMap(this))
+                        }
+
+                        "isSoundFilePresent" -> {
+                            val id = call.argument<String>("id") ?: ""
+                            result.success(AlarmSoundPrefs.isSoundFilePresent(this, id))
+                        }
+
+                        "pickSystemRingtone" -> {
+                            stopPreviewSound()
+                            pendingSoundResult?.success(null)
+                            pendingSoundResult = result
+                            val currentUri = AlarmSoundPrefs.resolveUriForChoice(
+                                this,
+                                AlarmSoundPrefs.getGlobalSoundMap(this)
+                            ) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                                putExtra(
+                                    RingtoneManager.EXTRA_RINGTONE_TYPE,
+                                    RingtoneManager.TYPE_ALARM or RingtoneManager.TYPE_RINGTONE or RingtoneManager.TYPE_NOTIFICATION
+                                )
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "اختر نغمة المنبه")
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentUri)
+                            }
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, REQ_PICK_RINGTONE)
+                        }
+
+                        "pickAudioFile" -> {
+                            stopPreviewSound()
+                            pendingSoundResult?.success(null)
+                            pendingSoundResult = result
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "audio/*"
+                            }
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, REQ_PICK_AUDIO_FILE)
+                        }
+
+                        "previewAlarmSound" -> {
+                            val rawChoice = call.argument<Map<String, Any?>>("sound")
+                            startPreviewSound(rawChoice)
+                            result.success(true)
+                        }
+
+                        "stopPreviewSound" -> {
+                            stopPreviewSound()
+                            result.success(true)
+                        }
+
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("NATIVE_ERROR", e.message ?: "حدث خطأ غير متوقع", null)
+                }
+            }
+    }
+
+    private fun getPermissionStatusMap(): Map<String, Any> {
+        val notificationsEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED &&
+                NotificationManagerCompat.from(this).areNotificationsEnabled()
+        } else {
+            NotificationManagerCompat.from(this).areNotificationsEnabled()
+        }
+
+        val exactAlarmGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.canScheduleExactAlarms()
+        } else {
+            true
+        }
+
+        val fullScreenGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.canUseFullScreenIntent()
+        } else {
+            true
+        }
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val batteryOptimizationIgnored = pm.isIgnoringBatteryOptimizations(packageName)
+
+        return mapOf(
+            "notifications" to notificationsEnabled,
+            "exactAlarm" to exactAlarmGranted,
+            "fullScreenIntent" to fullScreenGranted,
+            "batteryIgnored" to batteryOptimizationIgnored,
+            "sdkInt" to Build.VERSION.SDK_INT,
+        )
+    }
+
+    private fun openNotificationSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            openAppDetailsSettings()
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        startActivity(intent)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestBatteryExemption() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                openAppDetailsSettings()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_ALARM_NOTIFICATIONS) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotifResult?.success(granted)
+            pendingNotifResult = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_RINGTONE) {
+            val res = pendingSoundResult
+            pendingSoundResult = null
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+                } else {
+                    data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                }
+                if (uri != null) {
+                    val defaultAlarm = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    val choice = if (uri == defaultAlarm) {
+                        mapOf(
+                            "type" to "default",
+                            "id" to "default",
+                            "label" to "النغمة الافتراضية للمنبه",
+                        )
+                    } else {
+                        AlarmSoundPrefs.buildRingtoneChoice(this, uri)
+                    }
+                    res?.success(choice)
+                } else {
+                    res?.success(null)
+                }
+            } else {
+                res?.success(null)
+            }
+        } else if (requestCode == REQ_PICK_AUDIO_FILE) {
+            val res = pendingSoundResult
+            pendingSoundResult = null
+            if (resultCode == Activity.RESULT_OK && data?.data != null) {
+                try {
+                    val choice = AlarmSoundPrefs.copyPickedAudioFile(this, data.data!!)
+                    res?.success(choice)
+                } catch (e: Exception) {
+                    res?.error("AUDIO_COPY_ERROR", e.message ?: "تعذر حفظ الملف الصوتي", null)
+                }
+            } else {
+                res?.success(null)
+            }
+        }
+    }
+
+    private fun startPreviewSound(choice: Map<String, Any?>? = null) {
+        stopPreviewSound()
+        val candidates = mutableListOf<Uri>()
+        if (choice != null && choice["type"] != "global") {
+            AlarmSoundPrefs.resolveUriForChoice(this, choice)?.let { candidates.add(it) }
+        }
+        AlarmSoundPrefs.resolveUriForChoice(this, AlarmSoundPrefs.getGlobalSoundMap(this))?.let {
+            candidates.add(it)
+        }
+        listOfNotNull(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+        ).forEach { candidates.add(it) }
+
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        for (uri in candidates.distinct()) {
+            try {
+                val mp = MediaPlayer().apply {
+                    setAudioAttributes(attrs)
+                    setDataSource(this@MainActivity, uri)
+                    isLooping = true
+                    setVolume(1.0f, 1.0f)
+                    prepare()
+                    start()
+                }
+                previewPlayer = mp
+                return
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun stopPreviewSound() {
+        try {
+            previewPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.reset()
+                it.release()
+            }
+        } catch (_: Exception) {
+        }
+        previewPlayer = null
+    }
+
+    override fun onPause() {
+        stopPreviewSound()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AlarmEventBus.emitRefresh()
+    }
+
+    override fun onDestroy() {
+        stopPreviewSound()
+        AlarmEventBus.listener = null
+        super.onDestroy()
     }
 }

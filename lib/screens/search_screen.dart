@@ -368,107 +368,141 @@ class _SearchScreenState extends State<SearchScreen> {
     final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
     final camBg = isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg;
 
-    return SafeArea(
-      child: Column(
-        children: [
-          // Reference-style Clean Header (Logo right, Title center, Camera button left)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppPalette.primaryBlue.withValues(alpha: 0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Image.asset(
-                    'assets/images/app_logo.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'دليل الدواء',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Material(
-                  color: camBg,
-                  borderRadius: BorderRadius.circular(13),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(13),
-                    onTap: _scanning ? null : _pickAndScanPhoto,
-                    child: const SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.camera_alt_rounded,
-                        color: AppPalette.primaryBlue,
-                        size: 23,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final topPad = MediaQuery.of(context).padding.top;
 
-          // Reference-style Spacious Rounded-Rectangle Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Container(
-              decoration: BoxDecoration(
-                color: inputBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: border, width: 1.2),
-              ),
-              child: TextField(
-                controller: _searchCtrl,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (v) => _runSearch(v, recordHistory: true),
-                onChanged: _onQueryChanged,
-                style: TextStyle(fontSize: 15.5, color: textPrimary, fontWeight: FontWeight.w600),
-                decoration: InputDecoration(
-                  hintText: 'ابحث عن دواء...',
-                  hintStyle: TextStyle(fontSize: 15, color: textMuted),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  prefixIcon: Icon(Icons.search_rounded, color: textPrimary, size: 23),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_searchCtrl.text.isNotEmpty)
-                        IconButton(
-                          icon: Icon(Icons.close_rounded, size: 20, color: textMuted),
-                          onPressed: _resetToCleanState,
-                        ),
-                      IconButton(
-                        icon: const Icon(Icons.search_rounded, color: AppPalette.primaryBlue),
-                        tooltip: 'بحث',
-                        onPressed: () => _runSearch(_searchCtrl.text, recordHistory: true),
+    return Column(
+      children: [
+        // Signature Joraa Emerald Gradient Header + Search Bar
+        Container(
+          padding: EdgeInsets.fromLTRB(16, topPad + 14, 16, 18),
+          decoration: const BoxDecoration(
+            gradient: AppPalette.heroGradient,
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                        width: 1.4,
                       ),
-                    ],
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'دليل الدواء',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            height: 1.15,
+                          ),
+                        ),
+                        Text(
+                          'دليلك للأدوية المصرية ومنبّه الجرعات',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _scanning ? null : _pickAndScanPhoto,
+                      child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          Icons.camera_alt_rounded,
+                          color: Colors.white,
+                          size: 23,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                decoration: BoxDecoration(
+                  color: inputBg,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _searchCtrl,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (v) => _runSearch(v, recordHistory: true),
+                  onChanged: _onQueryChanged,
+                  style: TextStyle(fontSize: 15.5, color: textPrimary, fontWeight: FontWeight.w600),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث عن دواء بالاسم أو المادة الفعالة...',
+                    hintStyle: TextStyle(fontSize: 14.5, color: textMuted),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    prefixIcon: Icon(Icons.search_rounded, color: textPrimary, size: 23),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_searchCtrl.text.isNotEmpty)
+                          IconButton(
+                            icon: Icon(Icons.close_rounded, size: 20, color: textMuted),
+                            onPressed: _resetToCleanState,
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.search_rounded, color: AppPalette.primary),
+                          tooltip: 'بحث',
+                          onPressed: () => _runSearch(_searchCtrl.text, recordHistory: true),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
+        ),
+        const SizedBox(height: 8),
 
           // Subtle live-search progress indicator while typing
           if (_loading && _results.isNotEmpty)
@@ -783,7 +817,6 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 }
