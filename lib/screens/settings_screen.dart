@@ -415,7 +415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   onTap: () {
                     Share.share(
-                      'حمّل تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والمثائل والنشرة الطبية:\n\n${AppVersion.directDownloadLink}',
+                      'حمّل تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والبدائل والنشرة الطبية:\n\n${AppVersion.directDownloadLink}',
                       subject: 'تحميل تطبيق دليل الدواء',
                     );
                   },

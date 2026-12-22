@@ -427,7 +427,7 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                             },
                             icon: const Icon(Icons.compare_arrows_rounded),
                             label: const Text(
-                              'عرض المثائل بنفس المادة الفعالة',
+                              'عرض البدائل بنفس المادة الفعالة',
                               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                             ),
                             style: FilledButton.styleFrom(

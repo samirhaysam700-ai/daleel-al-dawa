@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'دليل الأدوية المصرية بالأسعار والمثائل',
+                        'دليل الأدوية المصرية بالأسعار والبدائل',
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
