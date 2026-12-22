@@ -76,13 +76,15 @@ class AppPalette {
 class AppTheme {
   AppTheme._();
 
-  static const String fontFamily = 'Tajawal';
+  static const String fontFamily = 'SFArabic';
+  static const List<String> fontFallback = ['SFPro'];
 
   static ThemeData dark() {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppPalette.primaryBlue,
         brightness: Brightness.dark,
@@ -100,6 +102,7 @@ class AppTheme {
 
     final textTheme = base.textTheme.apply(
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       bodyColor: AppPalette.darkText,
       displayColor: AppPalette.darkText,
     );
@@ -113,6 +116,7 @@ class AppTheme {
         centerTitle: true,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: AppPalette.darkText,
@@ -160,6 +164,7 @@ class AppTheme {
           ),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 15.5,
             fontWeight: FontWeight.w700,
           ),
@@ -175,6 +180,7 @@ class AppTheme {
           ),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -202,6 +208,7 @@ class AppTheme {
           final active = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? const Color(0xFF4DABF7) : AppPalette.darkMuted,
@@ -224,6 +231,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppPalette.primaryBlue,
         brightness: Brightness.light,
@@ -241,6 +249,7 @@ class AppTheme {
 
     final textTheme = base.textTheme.apply(
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFallback,
       bodyColor: AppPalette.lightText,
       displayColor: AppPalette.lightText,
     );
@@ -254,6 +263,7 @@ class AppTheme {
         centerTitle: true,
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: AppPalette.lightText,
@@ -301,6 +311,7 @@ class AppTheme {
           ),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 15.5,
             fontWeight: FontWeight.w700,
           ),
@@ -316,6 +327,7 @@ class AppTheme {
           ),
           textStyle: const TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -344,6 +356,7 @@ class AppTheme {
           final active = states.contains(WidgetState.selected);
           return TextStyle(
             fontFamily: fontFamily,
+            fontFamilyFallback: fontFallback,
             fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? AppPalette.primaryDeep : AppPalette.lightMuted,

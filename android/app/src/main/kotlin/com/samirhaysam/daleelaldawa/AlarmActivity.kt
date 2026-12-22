@@ -116,7 +116,7 @@ class AlarmActivity : Activity() {
 
     private fun tf(bold: Boolean = false): Typeface {
         return try {
-            val id = if (bold) R.font.tajawal_bold else R.font.tajawal_regular
+            val id = if (bold) R.font.sf_arabic_semibold else R.font.sf_arabic_regular
             resources.getFont(id)
         } catch (_: Exception) {
             if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
