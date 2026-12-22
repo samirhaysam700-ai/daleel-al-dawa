@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/local_storage_service.dart';
+import '../theme/app_theme.dart';
 
 class HistoryScreen extends StatelessWidget {
   final LocalStorageService storage;
@@ -22,6 +23,13 @@ class HistoryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+    final iconBg = isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg;
+
     return SafeArea(
       child: AnimatedBuilder(
         animation: storage,
@@ -34,10 +42,14 @@ class HistoryScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'سجل البحث',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          color: textPrimary,
+                        ),
                       ),
                     ),
                     if (items.isNotEmpty)
@@ -64,62 +76,60 @@ class HistoryScreen extends StatelessWidget {
                             await storage.clearHistory();
                           }
                         },
-                        icon: const Icon(Icons.delete_sweep_rounded, size: 19),
-                        label: const Text('مسح الكل'),
+                        icon: const Icon(Icons.delete_sweep_rounded, size: 19, color: AppPalette.danger),
+                        label: const Text('مسح الكل', style: TextStyle(color: AppPalette.danger)),
                       ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Colors.white10),
+              Divider(height: 1, color: border),
               Expanded(
                 child: items.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.history_rounded, size: 54, color: Color(0xFF475569)),
-                            SizedBox(height: 10),
+                            Icon(Icons.history_rounded, size: 54, color: textMuted.withValues(alpha: 0.5)),
+                            const SizedBox(height: 10),
                             Text(
                               'لا توجد عمليات بحث مسجلة بعد',
-                              style: TextStyle(color: Color(0xFF93A3B8), fontSize: 15),
+                              style: TextStyle(color: textMuted, fontSize: 15),
                             ),
                           ],
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         itemCount: items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        separatorBuilder: (_, __) => const SizedBox(height: 9),
                         itemBuilder: (_, i) {
                           final item = items[i];
-                          return Card(
-                            color: const Color(0xFF141C27),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: border),
                             ),
                             child: ListTile(
                               onTap: () => onSelectQuery(item.query),
                               leading: CircleAvatar(
-                                backgroundColor: const Color(0xFF1C2635),
+                                backgroundColor: iconBg,
                                 child: Icon(
                                   item.fromPhoto ? Icons.camera_alt_rounded : Icons.history_rounded,
-                                  color: item.fromPhoto
-                                      ? const Color(0xFF38BDF8)
-                                      : const Color(0xFF14B8A6),
+                                  color: AppPalette.primaryBlue,
                                   size: 20,
                                 ),
                               ),
                               title: Text(
                                 item.query,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary),
                               ),
                               subtitle: Text(
                                 '${item.fromPhoto ? 'بحث بالصورة • ' : ''}${_formatDate(item.timestamp)}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF93A3B8)),
+                                style: TextStyle(fontSize: 12, color: textMuted),
                               ),
                               trailing: IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 19, color: Colors.white54),
+                                icon: Icon(Icons.close_rounded, size: 19, color: textMuted),
                                 onPressed: () => storage.removeHistoryItem(item.query),
                               ),
                             ),

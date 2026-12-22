@@ -5,8 +5,11 @@ import 'screens/favorites_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/app_update_service.dart';
 import 'services/local_storage_service.dart';
+import 'services/theme_service.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,13 +26,16 @@ class DaleelAlDawaApp extends StatefulWidget {
 class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
   final LocalStorageService _storage = LocalStorageService();
   final AppUpdateService _updater = AppUpdateService();
+  final ThemeService _themeService = ThemeService();
   final ValueNotifier<String?> _externalQuery = ValueNotifier<String?>(null);
 
+  bool _showSplash = true;
   int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    _themeService.load();
     _storage.load();
     _updater.checkForUpdates(manual: false);
   }
@@ -39,6 +45,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
     _externalQuery.dispose();
     _storage.dispose();
     _updater.dispose();
+    _themeService.dispose();
     super.dispose();
   }
 
@@ -49,84 +56,86 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF14B8A6),
-        brightness: Brightness.dark,
-        primary: const Color(0xFF14B8A6),
-        secondary: const Color(0xFF38BDF8),
-        surface: const Color(0xFF141C27),
-      ),
-      scaffoldBackgroundColor: const Color(0xFF0C1118),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF101722),
-        indicatorColor: const Color(0xFF14B8A6).withValues(alpha: 0.2),
-      ),
-    );
-
-    return MaterialApp(
-      title: 'دليل الدواء',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: theme,
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: IndexedStack(
-            index: _tabIndex,
-            children: [
-              SearchScreen(storage: _storage, externalQuery: _externalQuery),
-              FavoritesScreen(
-                storage: _storage,
-                onSearchAlternatives: _jumpToSearch,
-              ),
-              HistoryScreen(
-                storage: _storage,
-                onSelectQuery: _jumpToSearch,
-              ),
-              SettingsScreen(updater: _updater),
-            ],
-          ),
-          bottomNavigationBar: AnimatedBuilder(
-            animation: _updater,
-            builder: (_, __) => NavigationBar(
-              selectedIndex: _tabIndex,
-              onDestinationSelected: (i) => setState(() => _tabIndex = i),
-              destinations: [
-                const NavigationDestination(
-                  icon: Icon(Icons.search_rounded),
-                  label: 'البحث',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.favorite_outline_rounded),
-                  selectedIcon: Icon(Icons.favorite_rounded),
-                  label: 'المفضلة',
-                ),
-                const NavigationDestination(
-                  icon: Icon(Icons.history_rounded),
-                  label: 'السجل',
-                ),
-                NavigationDestination(
-                  icon: Badge(
-                    isLabelVisible: _updater.hasUpdate,
-                    child: const Icon(Icons.settings_outlined),
+    return AnimatedBuilder(
+      animation: _themeService,
+      builder: (_, __) => MaterialApp(
+        title: 'دليل الدواء',
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: _themeService.mode,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 420),
+            child: _showSplash
+                ? SplashScreen(
+                    key: const ValueKey('splash'),
+                    onFinished: () {
+                      if (mounted) setState(() => _showSplash = false);
+                    },
+                  )
+                : Scaffold(
+                    key: const ValueKey('home'),
+                    body: IndexedStack(
+                      index: _tabIndex,
+                      children: [
+                        SearchScreen(storage: _storage, externalQuery: _externalQuery),
+                        FavoritesScreen(
+                          storage: _storage,
+                          onSearchAlternatives: _jumpToSearch,
+                        ),
+                        HistoryScreen(
+                          storage: _storage,
+                          onSelectQuery: _jumpToSearch,
+                        ),
+                        SettingsScreen(
+                          updater: _updater,
+                          themeService: _themeService,
+                        ),
+                      ],
+                    ),
+                    bottomNavigationBar: AnimatedBuilder(
+                      animation: _updater,
+                      builder: (_, __) => NavigationBar(
+                        selectedIndex: _tabIndex,
+                        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                        destinations: [
+                          const NavigationDestination(
+                            icon: Icon(Icons.search_rounded),
+                            label: 'الرئيسية',
+                          ),
+                          const NavigationDestination(
+                            icon: Icon(Icons.favorite_outline_rounded),
+                            selectedIcon: Icon(Icons.favorite_rounded),
+                            label: 'المفضلة',
+                          ),
+                          const NavigationDestination(
+                            icon: Icon(Icons.history_rounded),
+                            label: 'سجل البحث',
+                          ),
+                          NavigationDestination(
+                            icon: Badge(
+                              isLabelVisible: _updater.hasUpdate,
+                              child: const Icon(Icons.settings_outlined),
+                            ),
+                            selectedIcon: Badge(
+                              isLabelVisible: _updater.hasUpdate,
+                              child: const Icon(Icons.settings_rounded),
+                            ),
+                            label: 'الإعدادات',
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  selectedIcon: Badge(
-                    isLabelVisible: _updater.hasUpdate,
-                    child: const Icon(Icons.settings_rounded),
-                  ),
-                  label: 'الإعدادات',
-                ),
-              ],
-            ),
           ),
         ),
       ),

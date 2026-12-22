@@ -3,11 +3,18 @@ import 'package:flutter/material.dart';
 import '../services/app_update_service.dart';
 import '../services/app_version.dart';
 import '../services/ocr_service.dart';
+import '../services/theme_service.dart';
+import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppUpdateService updater;
+  final ThemeService themeService;
 
-  const SettingsScreen({super.key, required this.updater});
+  const SettingsScreen({
+    super.key,
+    required this.updater,
+    required this.themeService,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -58,14 +65,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showPrivacyPolicy() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF141C27),
+        backgroundColor: isDark ? AppPalette.darkSurface : AppPalette.lightSurface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
-            Icon(Icons.verified_user_rounded, color: Color(0xFF14B8A6)),
+            Icon(Icons.verified_user_rounded, color: AppPalette.primaryBlue),
             SizedBox(width: 8),
             Text('سياسة الخصوصية', style: TextStyle(fontWeight: FontWeight.w800)),
           ],
@@ -77,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Text(
                 '1. الأمان والنزاهة',
-                style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5EEAD4)),
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppPalette.primaryBlue),
               ),
               SizedBox(height: 4),
               Text(
@@ -87,7 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SizedBox(height: 12),
               Text(
                 '2. مصدر الأسعار والأصناف',
-                style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5EEAD4)),
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppPalette.primaryBlue),
               ),
               SizedBox(height: 4),
               Text(
@@ -97,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SizedBox(height: 12),
               Text(
                 '3. خصوصية بياناتك',
-                style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5EEAD4)),
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppPalette.primaryBlue),
               ),
               SizedBox(height: 4),
               Text(
@@ -107,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SizedBox(height: 12),
               Text(
                 '4. تنبيه طبي',
-                style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5EEAD4)),
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppPalette.primaryBlue),
               ),
               SizedBox(height: 4),
               Text(
@@ -129,36 +137,107 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+    final surfaceAlt = isDark ? AppPalette.darkSurfaceAlt : AppPalette.lightSurfaceAlt;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+
     return SafeArea(
       child: AnimatedBuilder(
-        animation: widget.updater,
+        animation: Listenable.merge([widget.updater, widget.themeService]),
         builder: (context, _) {
           final up = widget.updater;
           final available = up.availableUpdate;
+          final currentMode = widget.themeService.mode;
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
             children: [
-              const Text(
+              Text(
                 'الإعدادات',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: textPrimary,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
-              // Version & In-App Updates Card (ZERO mention of update source!)
-              _sectionCard(
-                icon: Icons.system_update_rounded,
-                title: 'إصدار التطبيق والتحديثات',
+              // Section 1: Theme Picker (matching Daleel Al-Dawa Al-Shamel 3-card design!)
+              _sectionHeader(Icons.palette_rounded, 'المظهر'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
+                child: Row(
+                  children: [
+                    _themeOption(
+                      label: 'فاتح',
+                      icon: Icons.wb_sunny_outlined,
+                      selected: currentMode == ThemeMode.light,
+                      onTap: () => widget.themeService.setMode(ThemeMode.light),
+                      surfaceAlt: surfaceAlt,
+                      border: border,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(width: 10),
+                    _themeOption(
+                      label: 'داكن',
+                      icon: Icons.dark_mode_rounded,
+                      selected: currentMode == ThemeMode.dark,
+                      onTap: () => widget.themeService.setMode(ThemeMode.dark),
+                      surfaceAlt: surfaceAlt,
+                      border: border,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                    ),
+                    const SizedBox(width: 10),
+                    _themeOption(
+                      label: 'تلقائي',
+                      icon: Icons.brightness_auto_rounded,
+                      selected: currentMode == ThemeMode.system,
+                      onTap: () => widget.themeService.setMode(ThemeMode.system),
+                      surfaceAlt: surfaceAlt,
+                      border: border,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Section 2: App Version & Updates (ZERO mention of update source!)
+              _sectionHeader(Icons.system_update_rounded, 'إصدار التطبيق والتحديثات'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('الإصدار الحالي', style: TextStyle(color: Color(0xFF93A3B8))),
+                        Text('الإصدار الحالي', style: TextStyle(color: textMuted)),
                         Text(
                           AppVersion.displayLabel,
-                          style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF5EEAD4)),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppPalette.primaryBlue,
+                          ),
                         ),
                       ],
                     ),
@@ -167,10 +246,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('آخر إصدار متاح', style: TextStyle(color: Color(0xFF93A3B8))),
+                          Text('آخر إصدار متاح', style: TextStyle(color: textMuted)),
                           Text(
                             'v${up.latestVersionChecked}',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: textPrimary),
                           ),
                         ],
                       ),
@@ -181,7 +260,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         up.statusMessage!,
                         style: TextStyle(
                           fontSize: 13,
-                          color: up.hasUpdate ? const Color(0xFF38BDF8) : const Color(0xFFCBD5E1),
+                          color: up.hasUpdate ? AppPalette.primaryBlue : textMuted,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -215,6 +295,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Expanded(
                             child: FilledButton.icon(
                               onPressed: up.downloading ? null : up.downloadAndInstallUpdate,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppPalette.primaryBlue,
+                                foregroundColor: Colors.white,
+                              ),
                               icon: const Icon(Icons.download_rounded, size: 18),
                               label: Text(
                                 available.formattedSize.isNotEmpty
@@ -229,12 +313,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
 
-              // Offline OCR Model Status Card
-              _sectionCard(
-                icon: Icons.document_scanner_rounded,
-                title: 'نموذج قراءة النصوص من الصور',
+              // Section 3: Offline OCR Model
+              _sectionHeader(Icons.document_scanner_rounded, 'نموذج قراءة النصوص من الصور'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -242,7 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       _ocrReady
                           ? 'النموذج مثبّت ويعمل محليًا بدون إنترنت (عربي + إنجليزي).'
                           : 'النموذج غير محمّل بعد (~12.8 MB لمرة واحدة فقط).',
-                      style: const TextStyle(fontSize: 13, color: Color(0xFFCBD5E1)),
+                      style: TextStyle(fontSize: 13, color: textMuted),
                     ),
                     if (_downloadingOcr) ...[
                       const SizedBox(height: 10),
@@ -252,42 +342,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                     const SizedBox(height: 10),
-                    if (!_ocrReady)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _downloadingOcr ? null : _downloadOcrModels,
-                          icon: const Icon(Icons.download_for_offline_rounded, size: 18),
-                          label: const Text('تحميل النموذج الآن'),
-                        ),
-                      )
-                    else
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () async {
-                            await OcrService.clearModels();
-                            await _checkOcrState();
-                          },
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: const Text('حذف ملفات النموذج المؤقتة'),
-                        ),
-                      ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: !_ocrReady
+                          ? FilledButton.icon(
+                              onPressed: _downloadingOcr ? null : _downloadOcrModels,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppPalette.primaryBlue,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.download_for_offline_rounded, size: 18),
+                              label: const Text('تحميل النموذج الآن'),
+                            )
+                          : OutlinedButton.icon(
+                              onPressed: () async {
+                                await OcrService.clearModels();
+                                await _checkOcrState();
+                              },
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              label: const Text('حذف ملفات النموذج المؤقتة'),
+                            ),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
 
-              // Privacy Policy Card
-              _sectionCard(
-                icon: Icons.verified_user_rounded,
-                title: 'سياسة الخصوصية والأمان',
+              // Section 4: About, Privacy Policy & Developer
+              _sectionHeader(Icons.info_rounded, 'عن التطبيق والخصوصية'),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'التطبيق لا يخترق أو يستغل أي ثغرة أمنية، وجميع الأسعار والأصناف مأخوذة من مكتبة أدوية مصرية عامة بأحدث الأسعار المتاحة.',
-                      style: TextStyle(fontSize: 13.5, color: Color(0xFFCBD5E1), height: 1.5),
+                      style: TextStyle(fontSize: 13.5, color: textPrimary, height: 1.5),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
@@ -295,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: OutlinedButton.icon(
                         onPressed: _showPrivacyPolicy,
                         icon: const Icon(Icons.policy_rounded, size: 18),
-                        label: const Text('قراءة سياسة الخصوصية كاملة'),
+                        label: const Text('سياسة الخصوصية كاملة'),
                       ),
                     ),
                   ],
@@ -303,37 +399,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Developer Credit Card
+              // Developer Credit Row
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF141C27),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF14B8A6).withValues(alpha: 0.35)),
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppPalette.primaryBlue.withValues(alpha: 0.4)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     CircleAvatar(
                       radius: 22,
-                      backgroundColor: Color(0xFF1C2635),
-                      child: Icon(Icons.code_rounded, color: Color(0xFF14B8A6)),
+                      backgroundColor: isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg,
+                      child: const Icon(Icons.code_rounded, color: AppPalette.primaryBlue),
                     ),
-                    SizedBox(width: 12),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'مطور المشروع',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF93A3B8)),
-                          ),
-                          SizedBox(height: 2),
+                          Text('مطور المشروع', style: TextStyle(fontSize: 12, color: textMuted)),
+                          const SizedBox(height: 2),
                           Text(
                             'سمير هيثم',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
-                              color: Colors.white,
+                              color: textPrimary,
                             ),
                           ),
                         ],
@@ -349,31 +442,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _sectionCard({
+  Widget _sectionHeader(IconData icon, String title) {
+    return Row(
+      children: [
+        Icon(icon, color: AppPalette.primaryBlue, size: 19),
+        const SizedBox(width: 7),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: AppPalette.primaryBlue,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _themeOption({
+    required String label,
     required IconData icon,
-    required String title,
-    required Widget child,
+    required bool selected,
+    required VoidCallback onTap,
+    required Color surfaceAlt,
+    required Color border,
+    required Color textPrimary,
+    required Color textMuted,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xFF141C27),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? AppPalette.primaryBlue.withValues(alpha: 0.16) : surfaceAlt,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppPalette.primaryBlue : border,
+              width: selected ? 1.8 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: const Color(0xFF14B8A6), size: 20),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              Icon(
+                icon,
+                size: 24,
+                color: selected ? AppPalette.primaryBlue : textMuted,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? AppPalette.primaryBlue : textPrimary,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          child,
-        ],
+        ),
       ),
     );
   }

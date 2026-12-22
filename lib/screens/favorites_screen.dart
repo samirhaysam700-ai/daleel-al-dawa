@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/drug.dart';
 import '../services/local_storage_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
 import '../widgets/drug_details_sheet.dart';
 
@@ -41,6 +42,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inputBg = isDark ? AppPalette.darkSurfaceAlt : AppPalette.lightSurface;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+
     return SafeArea(
       child: AnimatedBuilder(
         animation: widget.storage,
@@ -64,7 +71,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     Expanded(
                       child: Text(
                         'المفضلة (${all.length})',
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          color: textPrimary,
+                        ),
                       ),
                     ),
                     if (all.isNotEmpty)
@@ -91,50 +102,54 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                             await widget.storage.clearFavorites();
                           }
                         },
-                        icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                        label: const Text('مسح الكل'),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppPalette.danger),
+                        label: const Text('مسح الكل', style: TextStyle(color: AppPalette.danger)),
                       ),
                   ],
                 ),
               ),
               if (all.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _filter = v),
-                    decoration: InputDecoration(
-                      hintText: 'تصفية الأدوية المفضلة...',
-                      filled: true,
-                      fillColor: const Color(0xFF1C2635),
-                      prefixIcon: const Icon(Icons.filter_list_rounded, size: 20),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: inputBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: border),
+                    ),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _filter = v),
+                      style: TextStyle(color: textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'تصفية الأدوية المفضلة...',
+                        hintStyle: TextStyle(color: textMuted),
+                        border: InputBorder.none,
+                        prefixIcon: Icon(Icons.filter_list_rounded, size: 20, color: textMuted),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                     ),
                   ),
                 ),
-              const Divider(height: 1, color: Colors.white10),
+              Divider(height: 1, color: border),
               Expanded(
                 child: filtered.isEmpty
                     ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.favorite_border_rounded, size: 54, color: Color(0xFF475569)),
+                            Icon(Icons.favorite_border_rounded, size: 54, color: textMuted.withValues(alpha: 0.5)),
                             const SizedBox(height: 10),
                             Text(
                               all.isEmpty
                                   ? 'لم تضف أي أدوية للمفضلة بعد'
                                   : 'لا توجد نتائج مطابقة داخل المفضلة',
-                              style: const TextStyle(color: Color(0xFF93A3B8), fontSize: 15),
+                              style: TextStyle(color: textMuted, fontSize: 15),
                             ),
                           ],
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         itemCount: filtered.length,
                         itemBuilder: (_, i) {
                           final drug = filtered[i];

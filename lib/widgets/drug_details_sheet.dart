@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/drug.dart';
+import '../theme/app_theme.dart';
 
 class DrugDetailsSheet extends StatelessWidget {
   final Drug drug;
@@ -20,7 +21,12 @@ class DrugDetailsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+    final tileBg = isDark ? AppPalette.darkSurfaceAlt : AppPalette.lightSurfaceAlt;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.82,
@@ -29,9 +35,9 @@ class DrugDetailsSheet extends StatelessWidget {
       expand: false,
       builder: (context, scrollCtrl) {
         return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF141C27),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -40,7 +46,7 @@ class DrugDetailsSheet extends StatelessWidget {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: textMuted.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -53,10 +59,10 @@ class DrugDetailsSheet extends StatelessWidget {
                         drug.displayName,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: textPrimary,
                         ),
                       ),
                     ),
@@ -64,28 +70,28 @@ class DrugDetailsSheet extends StatelessWidget {
                       onPressed: onToggleFavorite,
                       icon: Icon(
                         isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                        color: isFavorite ? const Color(0xFFF43F5E) : Colors.white70,
+                        color: isFavorite ? AppPalette.danger : textMuted,
                       ),
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                      icon: Icon(Icons.close_rounded, color: textMuted),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Colors.white10),
+              Divider(height: 1, color: border),
               Expanded(
                 child: ListView(
                   controller: scrollCtrl,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    // Enlarged Medicine Photo
                     Container(
-                      height: 200,
+                      height: 195,
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: border),
                       ),
                       padding: const EdgeInsets.all(12),
                       child: CachedNetworkImage(
@@ -100,13 +106,12 @@ class DrugDetailsSheet extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    // Price banner
+                    // Price banner matching mint-green signature
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.14),
+                        color: AppPalette.pricePillBg,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -116,7 +121,7 @@ class DrugDetailsSheet extends StatelessWidget {
                             children: [
                               const Text(
                                 'السعر الحالي',
-                                style: TextStyle(fontSize: 12, color: Color(0xFF93A3B8)),
+                                style: TextStyle(fontSize: 12, color: Color(0xFF15803D)),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -124,7 +129,7 @@ class DrugDetailsSheet extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFF5EEAD4),
+                                  color: AppPalette.pricePillText,
                                 ),
                               ),
                             ],
@@ -135,14 +140,14 @@ class DrugDetailsSheet extends StatelessWidget {
                               children: [
                                 const Text(
                                   'السعر السابق',
-                                  style: TextStyle(fontSize: 12, color: Color(0xFF93A3B8)),
+                                  style: TextStyle(fontSize: 12, color: Color(0xFF15803D)),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${drug.oldPrice} ج.م',
                                   style: const TextStyle(
                                     fontSize: 15,
-                                    color: Color(0xFFCBD5E1),
+                                    color: Color(0xFF475569),
                                     decoration: TextDecoration.lineThrough,
                                   ),
                                 ),
@@ -153,26 +158,29 @@ class DrugDetailsSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     if (drug.name.isNotEmpty)
-                      _infoTile('الاسم التجاري (إنجليزي)', drug.name, ltr: true),
+                      _infoTile('الاسم التجاري (إنجليزي)', drug.name, tileBg, textPrimary, textMuted, ltr: true),
                     if (drug.arabic.isNotEmpty)
-                      _infoTile('الاسم التجاري (عربي)', drug.arabic),
+                      _infoTile('الاسم التجاري (عربي)', drug.arabic, tileBg, textPrimary, textMuted),
                     if (drug.active.isNotEmpty)
-                      _infoTile('المادة الفعالة', drug.active, ltr: true),
+                      _infoTile('المادة الفعالة', drug.active, tileBg, textPrimary, textMuted, ltr: true),
                     if (drug.company.isNotEmpty)
-                      _infoTile('الشركة المصنعة', drug.company),
+                      _infoTile('الشركة المصنعة', drug.company, tileBg, textPrimary, textMuted),
                     if (drug.uses.isNotEmpty)
-                      _infoTile('دواعي الاستعمال', drug.uses),
+                      _infoTile('دواعي الاستعمال', drug.uses, tileBg, textPrimary, textMuted),
                     if (drug.description.isNotEmpty)
-                      _infoTile('التصنيف الدوائي', drug.description, ltr: true),
+                      _infoTile('التصنيف الدوائي', drug.description, tileBg, textPrimary, textMuted, ltr: true),
                     if (drug.units.isNotEmpty && drug.units != '0')
-                      _infoTile('عدد الوحدات بالعبوة', drug.units),
+                      _infoTile('عدد الوحدات بالعبوة', drug.units, tileBg, textPrimary, textMuted),
                     if (drug.barcode.isNotEmpty && drug.barcode != '0')
                       _infoTile(
                         'الباركود',
                         drug.barcode,
+                        tileBg,
+                        textPrimary,
+                        textMuted,
                         ltr: true,
                         trailing: IconButton(
-                          icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF38BDF8)),
+                          icon: const Icon(Icons.copy_rounded, size: 18, color: AppPalette.primaryBlue),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: drug.barcode));
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -196,6 +204,8 @@ class DrugDetailsSheet extends StatelessWidget {
                             style: TextStyle(fontWeight: FontWeight.w800),
                           ),
                           style: FilledButton.styleFrom(
+                            backgroundColor: AppPalette.primaryBlue,
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -214,13 +224,21 @@ class DrugDetailsSheet extends StatelessWidget {
     );
   }
 
-  Widget _infoTile(String label, String value, {bool ltr = false, Widget? trailing}) {
+  Widget _infoTile(
+    String label,
+    String value,
+    Color tileBg,
+    Color textPrimary,
+    Color textMuted, {
+    bool ltr = false,
+    Widget? trailing,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C2635),
-        borderRadius: BorderRadius.circular(12),
+        color: tileBg,
+        borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -229,16 +247,13 @@ class DrugDetailsSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF93A3B8)),
-                ),
+                Text(label, style: TextStyle(fontSize: 11.5, color: textMuted)),
                 const SizedBox(height: 3),
                 Directionality(
                   textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
                   child: Text(
                     value,
-                    style: const TextStyle(fontSize: 14, color: Color(0xFFF3F6FB), height: 1.45),
+                    style: TextStyle(fontSize: 14, color: textPrimary, height: 1.45),
                   ),
                 ),
               ],

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../models/drug.dart';
+import '../theme/app_theme.dart';
 
 class DrugCard extends StatelessWidget {
   final Drug drug;
@@ -19,151 +20,187 @@ class DrugCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+    final companyBg = isDark ? AppPalette.darkCompanyBg : AppPalette.lightCompanyBg;
+    final companyText = isDark ? AppPalette.darkCompanyText : AppPalette.lightCompanyText;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+    final subtitle = drug.uses.isNotEmpty
+        ? drug.uses
+        : (drug.active.isNotEmpty ? drug.active : drug.name);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border, width: 1),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
-      color: const Color(0xFF141C27),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(11),
+          padding: const EdgeInsets.all(13),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Medicine box image
+              // Pure white rounded box for medicine photo (right in RTL)
               Container(
-                width: 84,
-                height: 84,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDark ? Colors.white12 : AppPalette.lightBorder,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(5),
                 child: CachedNetworkImage(
                   imageUrl: drug.imageUrl,
                   fit: BoxFit.contain,
                   placeholder: (_, __) => const Center(
-                    child: Icon(Icons.medication_rounded, color: Color(0xFF94A3B8), size: 32),
+                    child: Icon(Icons.medication_rounded, color: Color(0xFF94A3B8), size: 30),
                   ),
                   errorWidget: (_, __, ___) => const Center(
-                    child: Icon(Icons.medication_rounded, color: Color(0xFF94A3B8), size: 32),
+                    child: Icon(Icons.medication_rounded, color: Color(0xFF94A3B8), size: 30),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              // Details column
+
+              // Center info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            drug.displayName,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFFF3F6FB),
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: onToggleFavorite,
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(
-                              isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 22,
-                              color: isFavorite ? const Color(0xFFF43F5E) : const Color(0xFF93A3B8),
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      drug.displayName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: textPrimary,
+                        height: 1.35,
+                      ),
                     ),
-                    if (drug.name.isNotEmpty && drug.name != drug.displayName) ...[
-                      const SizedBox(height: 2),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: textMuted,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                    if (drug.company.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: companyBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Text(
-                          drug.name,
+                          drug.company,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF38BDF8),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: companyText,
                           ),
                         ),
                       ),
                     ],
-                    if (drug.active.isNotEmpty) ...[
-                      const SizedBox(height: 5),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Signature Mint-Green EGP Price Pill + Favorite + Chevron (left in RTL)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1C2635),
-                          borderRadius: BorderRadius.circular(8),
+                          color: AppPalette.pricePillBg,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Directionality(
                           textDirection: TextDirection.ltr,
                           child: Text(
-                            drug.active,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            drug.price.isNotEmpty ? 'EGP ${drug.price}' : '—',
                             style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFFCBD5E1),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: AppPalette.pricePillText,
                             ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: textMuted,
+                      ),
                     ],
-                    const SizedBox(height: 7),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: cs.primary.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
-                          ),
-                          child: Text(
-                            drug.price.isNotEmpty ? '${drug.price} ج.م' : 'غير متوفر',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF5EEAD4),
-                            ),
+                  ),
+                  if (drug.hasOldPrice) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 22),
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          'EGP ${drug.oldPrice}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: textMuted,
+                            decoration: TextDecoration.lineThrough,
                           ),
                         ),
-                        if (drug.hasOldPrice) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            '${drug.oldPrice} ج.م',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF93A3B8),
-                              decoration: TextDecoration.lineThrough,
-                            ),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 4),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: onToggleFavorite,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        size: 20,
+                        color: isFavorite ? AppPalette.danger : textMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

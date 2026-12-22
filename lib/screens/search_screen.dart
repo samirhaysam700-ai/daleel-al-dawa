@@ -7,6 +7,7 @@ import '../models/drug.dart';
 import '../services/drug_api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/ocr_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
 import '../widgets/drug_details_sheet.dart';
 
@@ -30,16 +31,6 @@ class _SearchScreenState extends State<SearchScreen> {
   final ScrollController _scrollCtrl = ScrollController();
   final ImagePicker _picker = ImagePicker();
 
-  static const List<String> _quickChips = [
-    'Concor',
-    'Panadol',
-    'Augmentin',
-    'Cataflam',
-    'باراسيتامول',
-    'Antinal',
-    'Alphintern',
-  ];
-
   List<Drug> _results = [];
   String _activeQuery = '';
   int _page = 1;
@@ -61,7 +52,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     widget.externalQuery.addListener(_handleExternalQuery);
-    _runSearch('concor', recordHistory: false);
+    // Intentionally starts clean & blank (no default search on startup)
   }
 
   @override
@@ -88,13 +79,31 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  void _resetToCleanState() {
+    _requestId++;
+    _searchCtrl.clear();
+    setState(() {
+      _activeQuery = '';
+      _results = [];
+      _totalResults = 0;
+      _hasNext = false;
+      _loading = false;
+      _error = null;
+      _scannedImagePath = null;
+      _ocrCandidates = [];
+    });
+  }
+
   Future<void> _runSearch(
     String rawQuery, {
     bool recordHistory = true,
     bool fromPhoto = false,
   }) async {
     final q = rawQuery.replaceAll('%', '').trim();
-    if (q.isEmpty) return;
+    if (q.isEmpty) {
+      _resetToCleanState();
+      return;
+    }
 
     final reqId = ++_requestId;
     _searchCtrl.text = q;
@@ -154,29 +163,33 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _pickAndScanPhoto() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: const Color(0xFF141C27),
+      backgroundColor: isDark ? AppPalette.darkSurface : AppPalette.lightSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
                 'البحث بصورة علبة الدواء',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'استخراج النص العربي والإنجليزي محليًا بدقة عالية (PP-OCRv5)',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF93A3B8)),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? AppPalette.darkMuted : AppPalette.lightMuted,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -185,7 +198,10 @@ class _SearchScreenState extends State<SearchScreen> {
                       icon: const Icon(Icons.camera_alt_rounded),
                       label: const Text('تصوير بالكاميرا'),
                       style: FilledButton.styleFrom(
+                        backgroundColor: AppPalette.primaryBlue,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
                   ),
@@ -197,6 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       label: const Text('اختيار من المعرض'),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
                   ),
@@ -230,7 +247,7 @@ class _SearchScreenState extends State<SearchScreen> {
             final mbAll = (total / (1024 * 1024)).toStringAsFixed(1);
             setState(() {
               _modelDownloadProgress = p;
-              _scanStatus = 'تحميل نموذج الذكاء الاصطناعي لمرة واحدة ($mbDone / $mbAll MB)...';
+              _scanStatus = 'تحميل نموذج قراءة النصوص لمرة واحدة ($mbDone / $mbAll MB)...';
             });
           } else {
             setState(() {
@@ -251,7 +268,6 @@ class _SearchScreenState extends State<SearchScreen> {
         return;
       }
 
-      // Try candidates in order until one yields results from the Egyptian drug DB
       String bestQuery = candidates.first;
       for (final cand in candidates.take(4)) {
         try {
@@ -299,129 +315,131 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+    final inputBg = isDark ? AppPalette.darkSurfaceAlt : AppPalette.lightSurface;
+    final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
+    final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+    final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+    final camBg = isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg;
 
     return SafeArea(
       child: Column(
         children: [
-          // Top header & search bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0C1118),
-              border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07))),
-            ),
-            child: Column(
+          // Reference-style Clean Header (Logo right, Title center, Camera button left)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [cs.primary, const Color(0xFF38BDF8)]),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(Icons.medication_rounded, color: Color(0xFF04201C), size: 22),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF2196F3), Color(0xFF0D9488)],
                     ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'دليل الدواء',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                          ),
-                          Text(
-                            'أكثر من 27,600 دواء مصري بالأسعار',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFF93A3B8)),
-                          ),
-                        ],
+                    borderRadius: BorderRadius.circular(13),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppPalette.primaryBlue.withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _scanning ? null : _pickAndScanPhoto,
-                      icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                      label: const Text('بالصورة', style: TextStyle(fontWeight: FontWeight.w800)),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                  child: const Icon(Icons.local_pharmacy_rounded, color: Colors.white, size: 25),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _searchCtrl,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (v) => _runSearch(v, recordHistory: true),
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم (عربي/إنجليزي)، المادة الفعالة أو الباركود...',
-                    hintStyle: const TextStyle(fontSize: 13.5, color: Color(0xFF93A3B8)),
-                    filled: true,
-                    fillColor: const Color(0xFF1C2635),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF14B8A6)),
-                    suffixIcon: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_searchCtrl.text.isNotEmpty)
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 19),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() {});
-                            },
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: IconButton.filled(
-                            icon: const Icon(Icons.arrow_forward_rounded, size: 19),
-                            onPressed: () => _runSearch(_searchCtrl.text, recordHistory: true),
-                          ),
-                        ),
-                      ],
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: BorderSide.none,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'دليل الدواء',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      color: textPrimary,
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _quickChips.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 7),
-                    itemBuilder: (_, i) {
-                      final chip = _quickChips[i];
-                      final selected = _activeQuery.toLowerCase() == chip.toLowerCase();
-                      return ChoiceChip(
-                        label: Text(chip, style: const TextStyle(fontSize: 12.5)),
-                        selected: selected,
-                        onSelected: (_) => _runSearch(chip, recordHistory: true),
-                        visualDensity: VisualDensity.compact,
-                      );
-                    },
+                const SizedBox(width: 12),
+                Material(
+                  color: camBg,
+                  borderRadius: BorderRadius.circular(13),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(13),
+                    onTap: _scanning ? null : _pickAndScanPhoto,
+                    child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.camera_alt_rounded,
+                        color: AppPalette.primaryBlue,
+                        size: 23,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
+          // Reference-style Spacious Rounded-Rectangle Search Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Container(
+              decoration: BoxDecoration(
+                color: inputBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: border, width: 1.2),
+              ),
+              child: TextField(
+                controller: _searchCtrl,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (v) => _runSearch(v, recordHistory: true),
+                onChanged: (v) {
+                  setState(() {});
+                  if (v.trim().isEmpty && _activeQuery.isNotEmpty) {
+                    _resetToCleanState();
+                  }
+                },
+                style: TextStyle(fontSize: 15.5, color: textPrimary, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: 'ابحث عن دواء...',
+                  hintStyle: TextStyle(fontSize: 15, color: textMuted),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  prefixIcon: Icon(Icons.search_rounded, color: textPrimary, size: 23),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_searchCtrl.text.isNotEmpty)
+                        IconButton(
+                          icon: Icon(Icons.close_rounded, size: 20, color: textMuted),
+                          onPressed: _resetToCleanState,
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.search_rounded, color: AppPalette.primaryBlue),
+                        tooltip: 'بحث',
+                        onPressed: () => _runSearch(_searchCtrl.text, recordHistory: true),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // OCR Scan Result Banner
           if (_scanning || _scannedImagePath != null)
             Container(
-              margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              padding: const EdgeInsets.all(11),
+              margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF141C27),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                color: surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppPalette.primaryBlue.withValues(alpha: 0.45)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +448,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     children: [
                       if (_scannedImagePath != null)
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(10),
                           child: Image.file(
                             File(_scannedImagePath!),
                             width: 52,
@@ -448,7 +466,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF38BDF8),
+                                color: AppPalette.primaryBlue,
                               ),
                             ),
                             if (_scanning) ...[
@@ -463,7 +481,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       if (!_scanning)
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 19, color: Colors.white54),
+                          icon: Icon(Icons.close_rounded, size: 19, color: textMuted),
                           onPressed: () => setState(() {
                             _scannedImagePath = null;
                             _ocrCandidates = [];
@@ -489,34 +507,120 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
 
-          // Status line
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    _activeQuery.isEmpty ? 'ابدأ البحث عن دواء' : 'نتائج: "$_activeQuery"',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF93A3B8)),
-                  ),
-                ),
-                if (_results.isNotEmpty)
-                  Text(
-                    '${_results.length} من $_totalResults دواء',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF5EEAD4)),
-                  ),
-              ],
-            ),
-          ),
-
-          // Results list
+          // Main Content Area
           Expanded(
             child: AnimatedBuilder(
               animation: widget.storage,
               builder: (_, __) {
+                // Idle / Blank state (NO default search!)
+                if (_activeQuery.isEmpty && !_loading) {
+                  final recent = widget.storage.history;
+                  if (recent.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 78,
+                              height: 78,
+                              decoration: BoxDecoration(
+                                color: camBg,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.search_rounded,
+                                size: 38,
+                                color: AppPalette.primaryBlue,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'ابحث عن أي دواء مصري',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'اكتب الاسم بالعربي أو الإنجليزي أو المادة الفعالة أو اضغط أيقونة الكاميرا للبحث بالصورة',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: textMuted,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  // Clean recent searches section matching reference screenshot
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'عمليات البحث الأخيرة',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: widget.storage.clearHistory,
+                            child: const Text(
+                              'مسح الكل',
+                              style: TextStyle(
+                                color: AppPalette.danger,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      ...recent.take(10).map((item) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: border),
+                          ),
+                          child: ListTile(
+                            onTap: () => _runSearch(item.query, recordHistory: true),
+                            leading: Icon(
+                              item.fromPhoto ? Icons.camera_alt_rounded : Icons.history_rounded,
+                              color: AppPalette.primaryBlue,
+                              size: 21,
+                            ),
+                            title: Text(
+                              item.query,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: textPrimary,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              icon: Icon(Icons.close_rounded, size: 18, color: textMuted),
+                              onPressed: () => widget.storage.removeHistoryItem(item.query),
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  );
+                }
+
                 if (_error != null && _results.isEmpty) {
                   return Center(
                     child: Padding(
@@ -524,9 +628,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.wifi_off_rounded, size: 48, color: Color(0xFFF43F5E)),
+                          const Icon(Icons.wifi_off_rounded, size: 48, color: AppPalette.danger),
                           const SizedBox(height: 10),
-                          Text(_error!, textAlign: TextAlign.center),
+                          Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: textPrimary)),
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: () => _runSearch(_activeQuery, recordHistory: false),
@@ -543,37 +647,67 @@ class _SearchScreenState extends State<SearchScreen> {
                 }
 
                 if (_results.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'لا توجد نتائج مطابقة. جرّب كلمة أقصر أو الاسم الإنجليزي للدواء.',
+                        'لا توجد نتائج مطابقة لـ "$_activeQuery". جرّب كلمة أقصر أو الاسم الإنجليزي للدواء.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF93A3B8)),
+                        style: TextStyle(color: textMuted, fontSize: 14.5),
                       ),
                     ),
                   );
                 }
 
-                return ListView.builder(
-                  controller: _scrollCtrl,
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 28),
-                  itemCount: _results.length + (_hasNext || _loading ? 1 : 0),
-                  itemBuilder: (_, index) {
-                    if (index >= _results.length) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 18),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    final drug = _results[index];
-                    return DrugCard(
-                      drug: drug,
-                      isFavorite: widget.storage.isFavorite(drug.id),
-                      onTap: () => _openDetails(drug),
-                      onToggleFavorite: () => widget.storage.toggleFavorite(drug),
-                    );
-                  },
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'نتائج البحث عن: "$_activeQuery"',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, color: textMuted, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          Text(
+                            '${_results.length} من $_totalResults',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppPalette.primaryBlue,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        controller: _scrollCtrl,
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+                        itemCount: _results.length + (_hasNext || _loading ? 1 : 0),
+                        itemBuilder: (_, index) {
+                          if (index >= _results.length) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 18),
+                              child: Center(child: CircularProgressIndicator()),
+                            );
+                          }
+                          final drug = _results[index];
+                          return DrugCard(
+                            drug: drug,
+                            isFavorite: widget.storage.isFavorite(drug.id),
+                            onTap: () => _openDetails(drug),
+                            onToggleFavorite: () => widget.storage.toggleFavorite(drug),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

@@ -1,7 +1,7 @@
 name: daleel_al_dawa
 description: دليل الدواء — تطبيق البحث في قاعدة بيانات الأدوية المصرية بالاسم والمادة الفعالة والصورة والباركود.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  google_fonts: ^6.2.1
   http: ^1.2.2
   shared_preferences: ^2.3.3
   image_picker: ^1.1.2
