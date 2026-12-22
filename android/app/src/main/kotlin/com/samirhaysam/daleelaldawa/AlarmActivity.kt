@@ -114,8 +114,14 @@ class AlarmActivity : Activity() {
         phase = intent?.getIntExtra(JoraaConstants.EXTRA_PHASE, AlarmForegroundService.currentPhase) ?: 0
     }
 
-    private fun tf(bold: Boolean = false): Typeface =
-        if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    private fun tf(bold: Boolean = false): Typeface {
+        return try {
+            val id = if (bold) R.font.tajawal_bold else R.font.tajawal_regular
+            resources.getFont(id)
+        } catch (_: Exception) {
+            if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 

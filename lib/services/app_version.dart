@@ -1,8 +1,8 @@
 class AppVersion {
   AppVersion._();
 
-  static const String versionName = '2.0.1';
-  static const int buildNumber = 12;
+  static const String versionName = '2.1.0';
+  static const int buildNumber = 13;
   static const String _owner = 'samirhaysam700-ai';
   static const String _repo = 'daleel-al-dawa';
 

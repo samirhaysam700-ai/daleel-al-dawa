@@ -1,7 +1,7 @@
 name: daleel_al_dawa
-description: دليل الدواء — تطبيق البحث في قاعدة بيانات الأدوية المصرية بالاسم والمادة الفعالة والصورة والباركود.
+description: دليل الدواء — تطبيق البحث في قاعدة بيانات الأدوية المصرية بالاسم والمادة الفعالة والصورة والباركود ومنبّه الجرعات الذكي.
 publish_to: 'none'
-version: 2.0.1+12
+version: 2.1.0+13
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -29,3 +29,14 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+  fonts:
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Tajawal-ExtraBold.ttf
+          weight: 800

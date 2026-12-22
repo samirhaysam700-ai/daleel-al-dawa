@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// Unified Joraa Emerald Medical Palette (Light + Deep Emerald Dark)
+/// Unified Joraa Emerald Medical Palette (Light + Deep Emerald Dark) with Tajawal font
 class AppPalette {
   AppPalette._();
 
@@ -78,10 +77,13 @@ class AppPalette {
 class AppTheme {
   AppTheme._();
 
+  static const String fontFamily = 'Tajawal';
+
   static ThemeData dark() {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppPalette.primary,
         brightness: Brightness.dark,
@@ -97,19 +99,21 @@ class AppTheme {
       scaffoldBackgroundColor: AppPalette.darkBg,
     );
 
-    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
+    final textTheme = base.textTheme.apply(
+      fontFamily: fontFamily,
       bodyColor: AppPalette.darkText,
       displayColor: AppPalette.darkText,
     );
 
     return base.copyWith(
       textTheme: textTheme,
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: AppPalette.darkText,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.ibmPlexSansArabic(
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: AppPalette.darkText,
@@ -155,8 +159,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
-            fontSize: 15,
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 15.5,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -169,7 +174,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -178,9 +184,10 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppPalette.darkSurfaceAlt,
-        contentTextStyle: GoogleFonts.ibmPlexSansArabic(
+        contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: AppPalette.darkText,
-          fontSize: 13.5,
+          fontSize: 14,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -194,8 +201,9 @@ class AppTheme {
         height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
-          return GoogleFonts.ibmPlexSansArabic(
-            fontSize: 11.5,
+          return TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? const Color(0xFF5EEAD4) : AppPalette.darkMuted,
           );
@@ -216,6 +224,7 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppPalette.primary,
         brightness: Brightness.light,
@@ -231,19 +240,21 @@ class AppTheme {
       scaffoldBackgroundColor: AppPalette.lightBg,
     );
 
-    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
+    final textTheme = base.textTheme.apply(
+      fontFamily: fontFamily,
       bodyColor: AppPalette.lightText,
       displayColor: AppPalette.lightText,
     );
 
     return base.copyWith(
       textTheme: textTheme,
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: AppPalette.lightText,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.ibmPlexSansArabic(
+        titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w800,
           color: AppPalette.lightText,
@@ -289,8 +300,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
-            fontSize: 15,
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 15.5,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -303,7 +315,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -312,9 +325,10 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppPalette.primaryDark,
-        contentTextStyle: GoogleFonts.ibmPlexSansArabic(
+        contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
-          fontSize: 13.5,
+          fontSize: 14,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -329,8 +343,9 @@ class AppTheme {
         height: 68,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
-          return GoogleFonts.ibmPlexSansArabic(
-            fontSize: 11.5,
+          return TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? AppPalette.primaryDark : AppPalette.lightMuted,
           );
