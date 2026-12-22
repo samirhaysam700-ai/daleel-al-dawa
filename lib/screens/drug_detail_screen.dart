@@ -7,6 +7,7 @@ import '../data/clinical_monographs.dart';
 import '../models/drug.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ad_banner_widget.dart';
 
 class DrugDetailScreen extends StatefulWidget {
   final Drug drug;
@@ -108,6 +109,10 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        bottomNavigationBar: const SafeArea(
+          top: false,
+          child: AdBannerWidget(),
+        ),
         body: AnimatedBuilder(
           animation: widget.storage,
           builder: (context, _) {

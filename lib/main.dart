@@ -6,14 +6,17 @@ import 'screens/history_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/ad_service.dart';
 import 'services/app_update_service.dart';
 import 'services/app_version.dart';
 import 'services/local_storage_service.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
+import 'widgets/ad_banner_widget.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  AdService.initialize();
   runApp(const DaleelAlDawaApp());
 }
 
@@ -264,33 +267,39 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                     ),
                     bottomNavigationBar: AnimatedBuilder(
                       animation: _updater,
-                      builder: (_, __) => NavigationBar(
-                        selectedIndex: _tabIndex,
-                        onDestinationSelected: (i) => setState(() => _tabIndex = i),
-                        destinations: [
-                          const NavigationDestination(
-                            icon: Icon(Icons.search_rounded),
-                            label: 'الرئيسية',
-                          ),
-                          const NavigationDestination(
-                            icon: Icon(Icons.favorite_outline_rounded),
-                            selectedIcon: Icon(Icons.favorite_rounded),
-                            label: 'المفضلة',
-                          ),
-                          const NavigationDestination(
-                            icon: Icon(Icons.history_rounded),
-                            label: 'سجل البحث',
-                          ),
-                          NavigationDestination(
-                            icon: Badge(
-                              isLabelVisible: _updater.hasUpdate,
-                              child: const Icon(Icons.settings_outlined),
-                            ),
-                            selectedIcon: Badge(
-                              isLabelVisible: _updater.hasUpdate,
-                              child: const Icon(Icons.settings_rounded),
-                            ),
-                            label: 'الإعدادات',
+                      builder: (_, __) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AdBannerWidget(),
+                          NavigationBar(
+                            selectedIndex: _tabIndex,
+                            onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                            destinations: [
+                              const NavigationDestination(
+                                icon: Icon(Icons.search_rounded),
+                                label: 'الرئيسية',
+                              ),
+                              const NavigationDestination(
+                                icon: Icon(Icons.favorite_outline_rounded),
+                                selectedIcon: Icon(Icons.favorite_rounded),
+                                label: 'المفضلة',
+                              ),
+                              const NavigationDestination(
+                                icon: Icon(Icons.history_rounded),
+                                label: 'سجل البحث',
+                              ),
+                              NavigationDestination(
+                                icon: Badge(
+                                  isLabelVisible: _updater.hasUpdate,
+                                  child: const Icon(Icons.settings_outlined),
+                                ),
+                                selectedIcon: Badge(
+                                  isLabelVisible: _updater.hasUpdate,
+                                  child: const Icon(Icons.settings_rounded),
+                                ),
+                                label: 'الإعدادات',
+                              ),
+                            ],
                           ),
                         ],
                       ),
