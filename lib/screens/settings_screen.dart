@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../services/app_update_service.dart';
@@ -402,9 +403,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Share App Card
+              // Share App Download Link Card
               Container(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 18),
                 decoration: BoxDecoration(
                   color: surface,
                   borderRadius: BorderRadius.circular(18),
@@ -414,8 +415,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   onTap: () {
                     Share.share(
-                      'تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والمثائل والنشرة الطبية.',
-                      subject: 'تطبيق دليل الدواء',
+                      'حمّل تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والمثائل والنشرة الطبية:\n\n${AppVersion.directDownloadLink}',
+                      subject: 'تحميل تطبيق دليل الدواء',
                     );
                   },
                   leading: CircleAvatar(
@@ -423,48 +424,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: const Icon(Icons.share_rounded, color: AppPalette.primaryBlue),
                   ),
                   title: Text(
-                    'مشاركة التطبيق',
+                    'مشاركة رابط تحميل التطبيق',
                     style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary),
                   ),
                   subtitle: Text(
-                    'شارك تطبيق دليل الدواء مع أصدقائك وعائلتك',
+                    'أرسل رابط تحميل أحدث إصدار لأصدقائك مباشرة',
                     style: TextStyle(fontSize: 12.5, color: textMuted),
                   ),
-                  trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
+                  trailing: IconButton(
+                    tooltip: 'نسخ الرابط',
+                    icon: const Icon(Icons.copy_rounded, size: 20, color: AppPalette.primaryBlue),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: AppVersion.directDownloadLink));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('تم نسخ رابط تحميل التطبيق')),
+                      );
+                    },
+                  ),
                 ),
               ),
 
-              // Developer Credit Row
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppPalette.primaryBlue.withValues(alpha: 0.4)),
-                ),
-                child: Row(
+              // Subtle Centered Copyright Footer
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 16),
+                child: Column(
                   children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg,
-                      child: const Icon(Icons.code_rounded, color: AppPalette.primaryBlue),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('مطور المشروع', style: TextStyle(fontSize: 12, color: textMuted)),
-                          const SizedBox(height: 2),
-                          Text(
-                            'سمير هيثم',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              color: textPrimary,
-                            ),
-                          ),
-                        ],
+                    Divider(color: border, indent: 48, endIndent: 48),
+                    const SizedBox(height: 10),
+                    Text(
+                      'كل الحقوق محفوظة لـ سمير هيثم ®',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textMuted,
+                        letterSpacing: 0.2,
                       ),
                     ),
                   ],

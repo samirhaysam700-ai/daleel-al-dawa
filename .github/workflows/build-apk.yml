@@ -47,6 +47,8 @@ jobs:
             static String get displayLabel => 'v\$versionName';
             static String get latestReleaseEndpoint =>
                 'https://api.github.com/repos/\$_owner/\$_repo/releases/latest';
+            static String get directDownloadLink =>
+                'https://github.com/\$_owner/\$_repo/releases/latest/download/daleel-al-dawa-latest.apk';
           }
           EOF
 
@@ -107,6 +109,7 @@ jobs:
           mkdir -p release_out prev_apks
           NEW_APK="release_out/daleel-al-dawa-v${VER_NAME}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$NEW_APK"
+          cp "$NEW_APK" "release_out/daleel-al-dawa-latest.apk"
 
           python3 - <<'PY'
           import concurrent.futures, glob, hashlib, json, os, subprocess
