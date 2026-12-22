@@ -134,9 +134,9 @@ class AlarmActivity : Activity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    Color.parseColor("#05201B"),
-                    Color.parseColor("#093A30"),
-                    Color.parseColor("#0C4E40")
+                    Color.parseColor("#071426"),
+                    Color.parseColor("#0D2B52"),
+                    Color.parseColor("#154684")
                 )
             )
         }
@@ -144,14 +144,14 @@ class AlarmActivity : Activity() {
         badgeView = TextView(this).apply {
             textSize = 15f
             typeface = tf(true)
-            setTextColor(Color.parseColor("#A7F3D0"))
+            setTextColor(Color.parseColor("#BAE6FD"))
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(10), dp(20), dp(10))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(50).toFloat()
                 setColor(Color.parseColor("#26FFFFFF"))
-                setStroke(dp(1), Color.parseColor("#44A7F3D0"))
+                setStroke(dp(1), Color.parseColor("#44BAE6FD"))
             }
         }
         root.addView(badgeView)
@@ -177,14 +177,14 @@ class AlarmActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(dp(156), dp(156), Gravity.CENTER)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#1834D399"))
+                setColor(Color.parseColor("#1838BDF8"))
             }
         }
         pulseRingInner = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(dp(122), dp(122), Gravity.CENTER)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#2C41B3A2"))
+                setColor(Color.parseColor("#2C2196F3"))
             }
         }
         val iconCircle = TextView(this).apply {
@@ -194,7 +194,7 @@ class AlarmActivity : Activity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#14A085"))
+                setColor(Color.parseColor("#1976D2"))
                 setStroke(dp(2), Color.parseColor("#99FFFFFF"))
             }
         }
@@ -280,12 +280,12 @@ class AlarmActivity : Activity() {
         actionsContainer.removeAllViews()
         if (phase == 0) {
             badgeView.text = "🔔 حان موعد جرعتك الآن"
-            badgeView.setTextColor(Color.parseColor("#A7F3D0"))
+            badgeView.setTextColor(Color.parseColor("#BAE6FD"))
 
             val stopBtn = makeActionButton(
                 label = "إيقاف الصوت",
                 bgColor = Color.parseColor("#FFFFFF"),
-                textColor = Color.parseColor("#0A5F4E"),
+                textColor = Color.parseColor("#0D47A1"),
                 heightDp = 66,
                 textSizeSp = 21f
             ) {

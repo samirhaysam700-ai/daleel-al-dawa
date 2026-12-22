@@ -445,25 +445,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Divider(color: border, height: 1),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      value: up.autoBackgroundDownload,
-                      activeColor: AppPalette.primaryBlue,
-                      onChanged: up.setAutoBackgroundDownload,
-                      title: Text(
-                        'التحميل التلقائي في الخلفية',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'يحمّل التحديثات تلقائيًا ويحفظها لتثبيتها في أي وقت دون إعادة التحميل',
-                        style: TextStyle(fontSize: 12, color: textMuted),
-                      ),
+                    Text(
+                      'عند ضغطك على تنزيل التحديث، يكتمل التحميل في الخلفية ويُحفظ لتثبيته في أي وقت بدون إعادة التحميل.',
+                      style: TextStyle(fontSize: 12, color: textMuted, height: 1.45),
                     ),
                   ],
                 ),

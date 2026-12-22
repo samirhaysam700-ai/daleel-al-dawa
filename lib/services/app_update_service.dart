@@ -76,7 +76,7 @@ class AppUpdateService extends ChangeNotifier {
   bool _checking = false;
   bool _downloading = false;
   bool _installing = false;
-  bool _autoBackgroundDownload = true;
+  bool _autoBackgroundDownload = false;
   double _downloadProgress = 0;
   String? _latestVersionChecked;
   AppUpdateInfo? _availableUpdate;
@@ -158,7 +158,7 @@ class AppUpdateService extends ChangeNotifier {
       final wasDownloading = _downloading;
       _downloading = raw['isDownloading'] == true;
       _downloadProgress = (raw['progress'] as num?)?.toDouble() ?? 0.0;
-      _autoBackgroundDownload = raw['autoBgDownload'] != false;
+      _autoBackgroundDownload = false;
 
       final nativeStatus = (raw['statusText'] ?? '').toString().trim();
       final nativeError = (raw['lastError'] ?? '').toString().trim();
@@ -386,13 +386,7 @@ class AppUpdateService extends ChangeNotifier {
             ? 'يتوفر تحديث ذكي v$latestVer (${_availableUpdate!.formattedSize} فقط بدل ${_availableUpdate!.formattedFullSize})'
             : 'يتوفر إصدار جديد v$latestVer';
 
-        // If auto-background download is enabled, start downloading silently right away!
-        if (_autoBackgroundDownload && !manual) {
-          _checking = false;
-          notifyListeners();
-          await startBackgroundDownload();
-          return;
-        }
+        // Never auto-download: wait for the user to explicitly tap Download!
       } else {
         _availableUpdate = null;
         _statusMessage =

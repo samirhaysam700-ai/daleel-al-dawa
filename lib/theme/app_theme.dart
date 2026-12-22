@@ -1,52 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// Unified Joraa Emerald Medical Palette (Light + Deep Emerald Dark) with Tajawal font
+/// Original Midnight-Navy & Medical-Blue Palette (Light + Dark) with bundled Tajawal font
 class AppPalette {
   AppPalette._();
 
-  // Signature Joraa Emerald Brand Colors
-  static const Color primary = Color(0xFF0D7C66);
-  static const Color primaryDark = Color(0xFF085445);
-  static const Color primaryLight = Color(0xFF18987F);
-  static const Color primaryContainer = Color(0xFFE0F4EE);
-  static const Color secondary = Color(0xFF41B3A2);
+  // Original Brand Medical Blue Accents
+  static const Color primary = Color(0xFF2196F3);
+  static const Color primaryDark = Color(0xFF0D47A1);
+  static const Color primaryLight = Color(0xFF42A5F5);
+  static const Color primaryContainer = Color(0xFFDCEEFF);
+  static const Color secondary = Color(0xFF38BDF8);
 
-  // Backwards-compatible aliases mapped to Joraa Emerald
-  static const Color primaryBlue = primary;
-  static const Color primaryDeep = primaryDark;
+  static const Color primaryBlue = Color(0xFF2196F3);
+  static const Color primaryDeep = Color(0xFF1565C0);
 
-  // Joraa Light Palette (exact JoraaColors)
-  static const Color lightBg = Color(0xFFF4F9F8);
+  // Original Dark Palette (midnight navy + medical blue)
+  static const Color darkBg = Color(0xFF0D1B2E);
+  static const Color darkSurface = Color(0xFF16263E);
+  static const Color darkSurfaceAlt = Color(0xFF132238);
+  static const Color darkBorder = Color(0xFF233958);
+  static const Color darkNavBg = Color(0xFF102037);
+  static const Color darkNavIndicator = Color(0xFF1B3B66);
+  static const Color darkText = Color(0xFFF3F7FC);
+  static const Color darkMuted = Color(0xFF8EA3BF);
+  static const Color darkCompanyBg = Color(0xFF1B365C);
+  static const Color darkCompanyText = Color(0xFF63B3FF);
+
+  // Original Light Palette (clean crisp medical blue on ice white)
+  static const Color lightBg = Color(0xFFF3F6FB);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceAlt = Color(0xFFEBF5F2);
-  static const Color lightBorder = Color(0xFFDDEAE6);
+  static const Color lightSurfaceAlt = Color(0xFFEBF1F8);
+  static const Color lightBorder = Color(0xFFDCE6F2);
   static const Color lightNavBg = Color(0xFFFFFFFF);
-  static const Color lightNavIndicator = Color(0xFFE0F4EE);
-  static const Color lightText = Color(0xFF102A24);
-  static const Color lightMuted = Color(0xFF56706A);
-  static const Color lightCompanyBg = Color(0xFFE0F4EE);
-  static const Color lightCompanyText = Color(0xFF085445);
+  static const Color lightNavIndicator = Color(0xFFDCEEFF);
+  static const Color lightText = Color(0xFF0F1E33);
+  static const Color lightMuted = Color(0xFF5D728E);
+  static const Color lightCompanyBg = Color(0xFFE6F2FF);
+  static const Color lightCompanyText = Color(0xFF1565C0);
 
-  // Matching Deep Emerald Dark Palette
-  static const Color darkBg = Color(0xFF071A16);
-  static const Color darkSurface = Color(0xFF0F2A24);
-  static const Color darkSurfaceAlt = Color(0xFF13352E);
-  static const Color darkBorder = Color(0xFF1E463E);
-  static const Color darkNavBg = Color(0xFF0B221D);
-  static const Color darkNavIndicator = Color(0xFF14483C);
-  static const Color darkText = Color(0xFFECFDF5);
-  static const Color darkMuted = Color(0xFF8EB5AC);
-  static const Color darkCompanyBg = Color(0xFF144237);
-  static const Color darkCompanyText = Color(0xFF5EEAD4);
-
-  // Price & Status Tokens (from Joraa)
-  static const Color pricePillBg = Color(0xFFD1FAE5);
-  static const Color pricePillText = Color(0xFF047857);
+  // Price & Dose Status Tokens
+  static const Color pricePillBg = Color(0xFFDDF7E4);
+  static const Color pricePillText = Color(0xFF166534);
   static const Color danger = Color(0xFFEF4444);
 
-  static const Color upcomingFg = Color(0xFF355C96);
-  static const Color upcomingBg = Color(0xFFEAF1FB);
-  static const Color upcomingBgDark = Color(0xFF172B44);
+  static const Color upcomingFg = Color(0xFF1565C0);
+  static const Color upcomingBg = Color(0xFFE6F2FF);
+  static const Color upcomingBgDark = Color(0xFF1B365C);
   static const Color upcomingFgDark = Color(0xFF93C5FD);
 
   static const Color waitingFg = Color(0xFFB45309);
@@ -70,7 +69,7 @@ class AppPalette {
   static const LinearGradient heroGradient = LinearGradient(
     begin: Alignment.topRight,
     end: Alignment.bottomLeft,
-    colors: [primaryDark, primary, primaryLight],
+    colors: [Color(0xFF1976D2), Color(0xFF0D47A1)],
   );
 }
 
@@ -85,16 +84,16 @@ class AppTheme {
       brightness: Brightness.dark,
       fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.primary,
+        seedColor: AppPalette.primaryBlue,
         brightness: Brightness.dark,
-        primary: AppPalette.secondary,
-        onPrimary: const Color(0xFF04231C),
+        primary: AppPalette.primaryBlue,
+        onPrimary: Colors.white,
         primaryContainer: AppPalette.darkNavIndicator,
         onPrimaryContainer: AppPalette.darkText,
-        secondary: AppPalette.primaryLight,
+        secondary: AppPalette.secondary,
         surface: AppPalette.darkSurface,
         onSurface: AppPalette.darkText,
-        error: AppPalette.missedAccent,
+        error: AppPalette.danger,
       ),
       scaffoldBackgroundColor: AppPalette.darkBg,
     );
@@ -108,7 +107,7 @@ class AppTheme {
     return base.copyWith(
       textTheme: textTheme,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppPalette.darkBg,
         foregroundColor: AppPalette.darkText,
         elevation: 0,
         centerTitle: true,
@@ -124,7 +123,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppPalette.darkBorder, width: 1),
         ),
       ),
@@ -142,18 +141,18 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppPalette.secondary, width: 1.8),
+          borderSide: const BorderSide(color: AppPalette.primaryBlue, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppPalette.missedAccent),
+          borderSide: const BorderSide(color: AppPalette.danger),
         ),
         labelStyle: const TextStyle(color: AppPalette.darkMuted),
         hintStyle: const TextStyle(color: AppPalette.darkMuted),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppPalette.primary,
+          backgroundColor: AppPalette.primaryBlue,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
@@ -169,7 +168,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppPalette.secondary,
-          side: const BorderSide(color: AppPalette.secondary),
+          side: const BorderSide(color: AppPalette.primaryBlue),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -183,7 +182,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppPalette.darkSurfaceAlt,
+        backgroundColor: AppPalette.darkSurface,
         contentTextStyle: const TextStyle(
           fontFamily: fontFamily,
           color: AppPalette.darkText,
@@ -205,13 +204,13 @@ class AppTheme {
             fontFamily: fontFamily,
             fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: active ? const Color(0xFF5EEAD4) : AppPalette.darkMuted,
+            color: active ? const Color(0xFF4DABF7) : AppPalette.darkMuted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: active ? const Color(0xFF5EEAD4) : AppPalette.darkMuted,
+            color: active ? const Color(0xFF4DABF7) : AppPalette.darkMuted,
             size: 23,
           );
         }),
@@ -226,16 +225,16 @@ class AppTheme {
       brightness: Brightness.light,
       fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppPalette.primary,
+        seedColor: AppPalette.primaryBlue,
         brightness: Brightness.light,
-        primary: AppPalette.primary,
+        primary: AppPalette.primaryDeep,
         onPrimary: Colors.white,
-        primaryContainer: AppPalette.primaryContainer,
-        onPrimaryContainer: AppPalette.primaryDark,
-        secondary: AppPalette.secondary,
+        primaryContainer: AppPalette.lightNavIndicator,
+        onPrimaryContainer: AppPalette.primaryDeep,
+        secondary: AppPalette.primaryBlue,
         surface: AppPalette.lightSurface,
         onSurface: AppPalette.lightText,
-        error: AppPalette.missedAccent,
+        error: AppPalette.danger,
       ),
       scaffoldBackgroundColor: AppPalette.lightBg,
     );
@@ -249,7 +248,7 @@ class AppTheme {
     return base.copyWith(
       textTheme: textTheme,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppPalette.lightBg,
         foregroundColor: AppPalette.lightText,
         elevation: 0,
         centerTitle: true,
@@ -265,7 +264,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: AppPalette.lightBorder, width: 1),
         ),
       ),
@@ -283,18 +282,18 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppPalette.primary, width: 1.8),
+          borderSide: const BorderSide(color: AppPalette.primaryDeep, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppPalette.missedAccent),
+          borderSide: const BorderSide(color: AppPalette.danger),
         ),
         labelStyle: const TextStyle(color: AppPalette.lightMuted),
-        hintStyle: const TextStyle(color: Color(0xFF839B95)),
+        hintStyle: const TextStyle(color: AppPalette.lightMuted),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppPalette.primary,
+          backgroundColor: AppPalette.primaryDeep,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
@@ -309,8 +308,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppPalette.primary,
-          side: const BorderSide(color: AppPalette.primary),
+          foregroundColor: AppPalette.primaryDeep,
+          side: const BorderSide(color: AppPalette.primaryDeep),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -347,13 +346,13 @@ class AppTheme {
             fontFamily: fontFamily,
             fontSize: 12,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            color: active ? AppPalette.primaryDark : AppPalette.lightMuted,
+            color: active ? AppPalette.primaryDeep : AppPalette.lightMuted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: active ? AppPalette.primary : AppPalette.lightMuted,
+            color: active ? AppPalette.primaryDeep : AppPalette.lightMuted,
             size: 23,
           );
         }),

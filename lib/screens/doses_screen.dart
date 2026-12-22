@@ -111,7 +111,7 @@ class _DosesScreenState extends State<DosesScreen> with WidgetsBindingObserver {
             content: const Text('تم حفظ الجرعة! فعّل أذونات المنبه ليصلك الرنين دائماً'),
             action: SnackBarAction(
               label: 'تفعيل',
-              textColor: const Color(0xFFA7F3D0),
+              textColor: const Color(0xFF93C5FD),
               onPressed: () => PermissionsSheet.show(
                 context,
                 onChanged: () => _loadAll(silent: true),
@@ -735,33 +735,48 @@ class _JoraaHeader extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: 56,
-                  height: 56,
+                  width: 68,
+                  height: 68,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0, end: progress),
-                        duration: const Duration(milliseconds: 600),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, value, __) => CircularProgressIndicator(
-                          value: value,
-                          strokeWidth: 6,
-                          backgroundColor: Colors.white.withValues(alpha: 0.22),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFFA7F3D0),
+                      SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: progress),
+                          duration: const Duration(milliseconds: 600),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, value, __) => CircularProgressIndicator(
+                            value: value,
+                            strokeWidth: 5.5,
+                            backgroundColor: Colors.white.withValues(alpha: 0.24),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              Color(0xFFBAE6FD),
+                            ),
+                            strokeCap: StrokeCap.round,
                           ),
-                          strokeCap: StrokeCap.round,
                         ),
                       ),
-                      Text(
-                        stats.totalToday > 0
-                            ? '${(progress * 100).round()}%'
-                            : '0%',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                      Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              stats.totalToday > 0
+                                  ? '${(progress * 100).round()}%'
+                                  : '0%',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],

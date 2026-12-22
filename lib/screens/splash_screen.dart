@@ -215,8 +215,8 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF34D399)
-                                    .withValues(alpha: 0.36),
+                                color: const Color(0xFF38BDF8)
+                                    .withValues(alpha: 0.42),
                                 blurRadius: 36,
                                 spreadRadius: 4,
                               ),

@@ -108,37 +108,23 @@ object UpdateManager {
     }
 
     fun isAutoBackgroundDownloadEnabled(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_AUTO_BG_DOWNLOAD, true)
+        // User explicitly chooses when to download updates (never auto-download!)
+        return false
     }
 
     fun setAutoBackgroundDownloadEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_AUTO_BG_DOWNLOAD, enabled).apply()
-        if (enabled) {
-            schedulePeriodicChecks(context)
-        } else {
-            try {
-                WorkManager.getInstance(context.applicationContext)
-                    .cancelUniqueWork(PERIODIC_WORK_NAME)
-            } catch (_: Exception) {}
-        }
+        prefs(context).edit().putBoolean(KEY_AUTO_BG_DOWNLOAD, false).apply()
+        try {
+            WorkManager.getInstance(context.applicationContext)
+                .cancelUniqueWork(PERIODIC_WORK_NAME)
+        } catch (_: Exception) {}
     }
 
     fun schedulePeriodicChecks(context: Context) {
-        if (!isAutoBackgroundDownloadEnabled(context)) return
+        // Ensure any old periodic auto-download work is cancelled
         try {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .setRequiresBatteryNotLow(true)
-                .build()
-            val req = PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build()
             WorkManager.getInstance(context.applicationContext)
-                .enqueueUniquePeriodicWork(
-                    PERIODIC_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    req
-                )
+                .cancelUniqueWork(PERIODIC_WORK_NAME)
         } catch (_: Exception) {}
     }
 

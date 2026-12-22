@@ -308,7 +308,7 @@ object AlarmScheduler {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setColor(0xFF0D7C66.toInt())
+            .setColor(0xFF1976D2.toInt())
             .setContentIntent(fullScreenPi)
             .setFullScreenIntent(fullScreenPi, true)
             .setDeleteIntent(dismissPi)

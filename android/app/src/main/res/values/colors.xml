@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="joraa_primary">#0D7C66</color>
-    <color name="joraa_primary_dark">#085445</color>
-    <color name="joraa_bg">#F4F9F8</color>
-    <color name="joraa_alarm_bg">#05201B</color>
+    <color name="joraa_primary">#1565C0</color>
+    <color name="joraa_primary_dark">#0D1B2E</color>
+    <color name="joraa_bg">#F3F6FB</color>
+    <color name="joraa_alarm_bg">#071426</color>
 </resources>
