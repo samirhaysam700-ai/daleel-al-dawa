@@ -71,27 +71,22 @@ class _SplashScreenState extends State<SplashScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 104,
-                        height: 104,
+                        width: 112,
+                        height: 112,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(28),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF2196F3), Color(0xFF0D9488)],
-                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppPalette.primaryBlue.withValues(alpha: 0.38),
+                              color: AppPalette.primaryBlue.withValues(alpha: 0.42),
                               blurRadius: 28,
                               offset: const Offset(0, 12),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.local_pharmacy_rounded,
-                          size: 56,
-                          color: Colors.white,
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          fit: BoxFit.cover,
                         ),
                       ),
                       const SizedBox(height: 22),
