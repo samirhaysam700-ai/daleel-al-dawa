@@ -53,7 +53,7 @@ class AppTheme {
       scaffoldBackgroundColor: AppPalette.darkBg,
     );
 
-    final textTheme = GoogleFonts.cairoTextTheme(base.textTheme).apply(
+    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
       bodyColor: AppPalette.darkText,
       displayColor: AppPalette.darkText,
     );
@@ -80,9 +80,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
-          return GoogleFonts.cairo(
+          return GoogleFonts.ibmPlexSansArabic(
             fontSize: 12,
-            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? const Color(0xFF4DABF7) : AppPalette.darkMuted,
           );
         }),
@@ -112,7 +112,7 @@ class AppTheme {
       scaffoldBackgroundColor: AppPalette.lightBg,
     );
 
-    final textTheme = GoogleFonts.cairoTextTheme(base.textTheme).apply(
+    final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
       bodyColor: AppPalette.lightText,
       displayColor: AppPalette.lightText,
     );
@@ -139,9 +139,9 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final active = states.contains(WidgetState.selected);
-          return GoogleFonts.cairo(
+          return GoogleFonts.ibmPlexSansArabic(
             fontSize: 12,
-            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             color: active ? AppPalette.primaryDeep : AppPalette.lightMuted,
           );
         }),

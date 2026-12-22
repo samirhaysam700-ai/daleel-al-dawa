@@ -170,24 +170,7 @@ class DrugCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (drug.hasOldPrice) ...[
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 22),
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          'EGP ${drug.oldPrice}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: textMuted,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   InkWell(
                     borderRadius: BorderRadius.circular(18),
                     onTap: onToggleFavorite,

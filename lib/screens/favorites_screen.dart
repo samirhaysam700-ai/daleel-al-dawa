@@ -4,7 +4,7 @@ import '../models/drug.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
-import '../widgets/drug_details_sheet.dart';
+import 'drug_detail_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
   final LocalStorageService storage;
@@ -24,16 +24,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   String _filter = '';
 
   void _openDetails(Drug drug) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => AnimatedBuilder(
-        animation: widget.storage,
-        builder: (_, __) => DrugDetailsSheet(
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DrugDetailScreen(
           drug: drug,
-          isFavorite: widget.storage.isFavorite(drug.id),
-          onToggleFavorite: () => widget.storage.toggleFavorite(drug),
+          storage: widget.storage,
           onSearchAlternatives: widget.onSearchAlternatives,
         ),
       ),

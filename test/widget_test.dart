@@ -1,10 +1,11 @@
+import 'package:daleel_al_dawa/data/clinical_monographs.dart';
 import 'package:daleel_al_dawa/models/drug.dart';
 import 'package:daleel_al_dawa/services/app_update_service.dart';
 import 'package:daleel_al_dawa/services/drug_api_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Drug parses JSON and detects price change', () {
+  test('Drug parses JSON and builds image URL', () {
     final drug = Drug.fromJson({
       'id': 2973,
       'name': 'concor 10mg 30 f.c. tablets',
@@ -16,8 +17,12 @@ void main() {
       'barcode': '6221025032362',
     });
     expect(drug.displayName, 'كونكور 10مجم 30 قرص');
-    expect(drug.hasOldPrice, isTrue);
     expect(drug.imageUrl, contains('concor'));
+
+    final info = ClinicalMonographs.resolve(drug);
+    expect(info.indications, isNotEmpty);
+    expect(info.dosage, isNotEmpty);
+    expect(info.contraindications, isNotEmpty);
   });
 
   test('OCR candidate extractor filters noise words and prioritizes brand names', () {

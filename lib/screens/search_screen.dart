@@ -10,7 +10,7 @@ import '../services/local_storage_service.dart';
 import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
-import '../widgets/drug_details_sheet.dart';
+import 'drug_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final LocalStorageService storage;
@@ -342,16 +342,11 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_activeQuery.isNotEmpty) {
       widget.storage.addSearchHistory(_activeQuery);
     }
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => AnimatedBuilder(
-        animation: widget.storage,
-        builder: (_, __) => DrugDetailsSheet(
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DrugDetailScreen(
           drug: drug,
-          isFavorite: widget.storage.isFavorite(drug.id),
-          onToggleFavorite: () => widget.storage.toggleFavorite(drug),
+          storage: widget.storage,
           onSearchAlternatives: (active) => _runSearch(active, recordHistory: true),
         ),
       ),
