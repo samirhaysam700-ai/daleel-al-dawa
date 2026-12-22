@@ -7,6 +7,7 @@ import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/app_update_service.dart';
+import 'services/app_version.dart';
 import 'services/local_storage_service.dart';
 import 'services/theme_service.dart';
 import 'theme/app_theme.dart';
@@ -24,12 +25,14 @@ class DaleelAlDawaApp extends StatefulWidget {
 }
 
 class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   final LocalStorageService _storage = LocalStorageService();
   final AppUpdateService _updater = AppUpdateService();
   final ThemeService _themeService = ThemeService();
   final ValueNotifier<String?> _externalQuery = ValueNotifier<String?>(null);
 
   bool _showSplash = true;
+  bool _updateDialogShown = false;
   int _tabIndex = 0;
 
   @override
@@ -37,16 +40,169 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
     super.initState();
     _themeService.load();
     _storage.load();
+    _updater.addListener(_maybeShowUpdateDialog);
     _updater.checkForUpdates(manual: false);
   }
 
   @override
   void dispose() {
+    _updater.removeListener(_maybeShowUpdateDialog);
     _externalQuery.dispose();
     _storage.dispose();
     _updater.dispose();
     _themeService.dispose();
     super.dispose();
+  }
+
+  void _maybeShowUpdateDialog() {
+    if (_showSplash || _updateDialogShown || !_updater.hasUpdate) return;
+    final ctx = _navKey.currentContext;
+    if (ctx == null) return;
+    _updateDialogShown = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final dialogCtx = _navKey.currentContext;
+      if (dialogCtx == null || !mounted || !_updater.hasUpdate) return;
+
+      showDialog<void>(
+        context: dialogCtx,
+        barrierDismissible: true,
+        builder: (dCtx) {
+          final isDark = Theme.of(dCtx).brightness == Brightness.dark;
+          final bg = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
+          final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
+          final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AnimatedBuilder(
+              animation: _updater,
+              builder: (_, __) {
+                final info = _updater.availableUpdate;
+                if (info == null) return const SizedBox.shrink();
+
+                return AlertDialog(
+                  backgroundColor: bg,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                  title: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'يتوفر تحديث جديد',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                color: textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '${AppVersion.displayLabel}  ←  v${info.versionName}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppPalette.primaryBlue,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (info.hasDeltaPatch)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: AppPalette.pricePillBg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.bolt_rounded, color: AppPalette.pricePillText, size: 18),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'تحديث ذكي موفّر للبيانات: ${info.formattedSize} فقط بدل ${info.formattedFullSize}',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppPalette.pricePillText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (info.releaseNotes.isNotEmpty)
+                        Text(
+                          info.releaseNotes,
+                          style: TextStyle(fontSize: 13.5, color: textPrimary, height: 1.55),
+                        ),
+                      if (_updater.downloading) ...[
+                        const SizedBox(height: 14),
+                        LinearProgressIndicator(
+                          value: _updater.downloadProgress > 0 ? _updater.downloadProgress : null,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _updater.statusMessage ?? 'جاري التحميل...',
+                          style: TextStyle(fontSize: 12.5, color: textMuted),
+                        ),
+                      ] else if (_updater.statusMessage != null &&
+                          _updater.statusMessage!.contains('تعذّر')) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          _updater.statusMessage!,
+                          style: const TextStyle(fontSize: 12.5, color: AppPalette.danger),
+                        ),
+                      ],
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: _updater.downloading ? null : () => Navigator.pop(dCtx),
+                      child: const Text('لاحقًا'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _updater.downloading ? null : _updater.downloadAndInstallUpdate,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppPalette.primaryBlue,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: Text(
+                        info.formattedSize.isNotEmpty
+                            ? 'تحديث الآن (${info.formattedSize})'
+                            : 'تحديث الآن',
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        },
+      );
+    });
   }
 
   void _jumpToSearch(String query) {
@@ -59,6 +215,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
     return AnimatedBuilder(
       animation: _themeService,
       builder: (_, __) => MaterialApp(
+        navigatorKey: _navKey,
         title: 'دليل الدواء',
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
@@ -79,7 +236,10 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                 ? SplashScreen(
                     key: const ValueKey('splash'),
                     onFinished: () {
-                      if (mounted) setState(() => _showSplash = false);
+                      if (mounted) {
+                        setState(() => _showSplash = false);
+                        _maybeShowUpdateDialog();
+                      }
                     },
                   )
                 : Scaffold(
