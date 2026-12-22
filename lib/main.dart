@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/doses_screen.dart';
-import 'screens/favorites_screen.dart';
-import 'screens/history_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
@@ -331,7 +329,11 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                     body: IndexedStack(
                       index: _tabIndex,
                       children: [
-                        SearchScreen(storage: _storage, externalQuery: _externalQuery),
+                        SearchScreen(
+                          storage: _storage,
+                          externalQuery: _externalQuery,
+                          onSearchAlternatives: _jumpToSearch,
+                        ),
                         DosesScreen(
                           storage: _storage,
                           onActiveCountChanged: (cnt) {
@@ -339,14 +341,6 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                               setState(() => _activeDosesCount = cnt);
                             }
                           },
-                        ),
-                        FavoritesScreen(
-                          storage: _storage,
-                          onSearchAlternatives: _jumpToSearch,
-                        ),
-                        HistoryScreen(
-                          storage: _storage,
-                          onSelectQuery: _jumpToSearch,
                         ),
                         SettingsScreen(
                           updater: _updater,
@@ -382,15 +376,6 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                                   child: const Icon(Icons.medication_liquid_rounded),
                                 ),
                                 label: 'جرعتي',
-                              ),
-                              const NavigationDestination(
-                                icon: Icon(Icons.favorite_outline_rounded),
-                                selectedIcon: Icon(Icons.favorite_rounded),
-                                label: 'المفضلة',
-                              ),
-                              const NavigationDestination(
-                                icon: Icon(Icons.history_rounded),
-                                label: 'السجل',
                               ),
                               NavigationDestination(
                                 icon: Badge(

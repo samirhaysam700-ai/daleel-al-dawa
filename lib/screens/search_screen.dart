@@ -11,15 +11,18 @@ import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
 import 'drug_detail_screen.dart';
+import 'favorites_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final LocalStorageService storage;
   final ValueNotifier<String?> externalQuery;
+  final void Function(String query)? onSearchAlternatives;
 
   const SearchScreen({
     super.key,
     required this.storage,
     required this.externalQuery,
+    this.onSearchAlternatives,
   });
 
   @override
@@ -413,7 +416,57 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                AnimatedBuilder(
+                  animation: widget.storage,
+                  builder: (_, __) {
+                    final favCount = widget.storage.favorites.length;
+                    return Material(
+                      color: camBg,
+                      borderRadius: BorderRadius.circular(13),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => FavoritesScreen(
+                                storage: widget.storage,
+                                onSearchAlternatives: (q) {
+                                  if (widget.onSearchAlternatives != null) {
+                                    widget.onSearchAlternatives!(q);
+                                  } else {
+                                    _runSearch(q, recordHistory: true);
+                                  }
+                                },
+                              ),
+                            ),
+                          );
+                        },
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Badge(
+                              isLabelVisible: favCount > 0,
+                              backgroundColor: AppPalette.danger,
+                              label: Text('$favCount'),
+                              child: Icon(
+                                favCount > 0
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                color: favCount > 0
+                                    ? AppPalette.danger
+                                    : AppPalette.primaryBlue,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
                 Material(
                   color: camBg,
                   borderRadius: BorderRadius.circular(13),
