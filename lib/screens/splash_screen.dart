@@ -205,14 +205,10 @@ class _SplashScreenState extends State<SplashScreen>
                           );
                         },
                         child: Container(
-                          width: 122,
-                          height: 122,
+                          width: 126,
+                          height: 126,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.5),
-                              width: 3,
-                            ),
                             boxShadow: [
                               BoxShadow(
                                 color: const Color(0xFF38BDF8)
@@ -221,16 +217,33 @@ class _SplashScreenState extends State<SplashScreen>
                                 spreadRadius: 4,
                               ),
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.2),
+                                color: Colors.black.withValues(alpha: 0.22),
                                 blurRadius: 22,
                                 offset: const Offset(0, 10),
                               ),
                             ],
                           ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Image.asset(
-                            'assets/images/app_logo.png',
-                            fit: BoxFit.cover,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ClipOval(
+                                child: Image.asset(
+                                  'assets/images/app_logo_circle.png',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.42),
+                                      width: 2.2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
