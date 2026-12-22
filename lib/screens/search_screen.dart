@@ -160,13 +160,16 @@ class _SearchScreenState extends State<SearchScreen> {
       _error = null;
     });
 
-    if (recordHistory) {
-      widget.storage.addSearchHistory(q, fromPhoto: fromPhoto);
-    }
-
     try {
       final resp = await _api.searchDrugs(q, page: 1, limit: 20);
       if (!mounted || reqId != _requestId) return;
+      if (recordHistory) {
+        widget.storage.addSearchHistory(
+          q,
+          fromPhoto: fromPhoto,
+          drug: resp.results.isNotEmpty ? resp.results.first : null,
+        );
+      }
       setState(() {
         _results = resp.results;
         _totalResults = resp.totalResults;
@@ -338,10 +341,12 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  void _openDetails(Drug drug) {
-    if (_activeQuery.isNotEmpty) {
-      widget.storage.addSearchHistory(_activeQuery);
-    }
+  void _openDetails(Drug drug, {bool fromPhoto = false}) {
+    widget.storage.addSearchHistory(
+      drug.displayName,
+      fromPhoto: fromPhoto,
+      drug: drug,
+    );
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => DrugDetailScreen(
@@ -630,7 +635,31 @@ class _SearchScreenState extends State<SearchScreen> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      ...recent.take(10).map((item) {
+                      ...recent.take(12).map((item) {
+                        if (item.drug != null) {
+                          final d = item.drug!;
+                          return Dismissible(
+                            key: ValueKey('home_hist_${d.id}_${item.timestamp.millisecondsSinceEpoch}'),
+                            direction: DismissDirection.endToStart,
+                            onDismissed: (_) => widget.storage.removeHistoryEntry(item),
+                            background: Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              decoration: BoxDecoration(
+                                color: AppPalette.danger.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              alignment: Alignment.centerLeft,
+                              child: const Icon(Icons.delete_outline_rounded, color: AppPalette.danger),
+                            ),
+                            child: DrugCard(
+                              drug: d,
+                              isFavorite: widget.storage.isFavorite(d.id),
+                              onTap: () => _openDetails(d, fromPhoto: item.fromPhoto),
+                              onToggleFavorite: () => widget.storage.toggleFavorite(d),
+                            ),
+                          );
+                        }
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           decoration: BoxDecoration(
@@ -654,7 +683,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                             trailing: IconButton(
                               icon: Icon(Icons.close_rounded, size: 18, color: textMuted),
-                              onPressed: () => widget.storage.removeHistoryItem(item.query),
+                              onPressed: () => widget.storage.removeHistoryEntry(item),
                             ),
                           ),
                         );

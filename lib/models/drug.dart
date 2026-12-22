@@ -105,18 +105,22 @@ class SearchHistoryItem {
   final String query;
   final DateTime timestamp;
   final bool fromPhoto;
+  final Drug? drug;
 
   const SearchHistoryItem({
     required this.query,
     required this.timestamp,
     this.fromPhoto = false,
+    this.drug,
   });
 
   factory SearchHistoryItem.fromJson(Map<String, dynamic> json) {
+    final rawDrug = json['drug'];
     return SearchHistoryItem(
       query: (json['query'] ?? '').toString(),
       timestamp: DateTime.tryParse((json['timestamp'] ?? '').toString()) ?? DateTime.now(),
       fromPhoto: json['fromPhoto'] == true,
+      drug: rawDrug is Map<String, dynamic> ? Drug.fromJson(rawDrug) : null,
     );
   }
 
@@ -124,5 +128,6 @@ class SearchHistoryItem {
         'query': query,
         'timestamp': timestamp.toIso8601String(),
         'fromPhoto': fromPhoto,
+        if (drug != null) 'drug': drug!.toJson(),
       };
 }

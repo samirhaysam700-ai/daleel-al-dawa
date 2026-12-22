@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../models/drug.dart';
 import '../services/local_storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/drug_card.dart';
+import 'drug_detail_screen.dart';
 
 class HistoryScreen extends StatelessWidget {
   final LocalStorageService storage;
@@ -19,6 +22,18 @@ class HistoryScreen extends StatelessWidget {
     if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';
     if (diff.inHours < 24) return 'منذ ${diff.inHours} ساعة';
     return '${dt.year}/${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
+  }
+
+  void _openDrug(BuildContext context, Drug drug) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DrugDetailScreen(
+          drug: drug,
+          storage: storage,
+          onSearchAlternatives: onSelectQuery,
+        ),
+      ),
+    );
   }
 
   @override
@@ -47,7 +62,7 @@ class HistoryScreen extends StatelessWidget {
                         'سجل البحث',
                         style: TextStyle(
                           fontSize: 21,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           color: textPrimary,
                         ),
                       ),
@@ -98,13 +113,38 @@ class HistoryScreen extends StatelessWidget {
                           ],
                         ),
                       )
-                    : ListView.separated(
+                    : ListView.builder(
                         padding: const EdgeInsets.all(14),
                         itemCount: items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 9),
                         itemBuilder: (_, i) {
                           final item = items[i];
+                          if (item.drug != null) {
+                            final d = item.drug!;
+                            return Dismissible(
+                              key: ValueKey('hist_drug_${d.id}_${item.timestamp.millisecondsSinceEpoch}'),
+                              direction: DismissDirection.endToStart,
+                              onDismissed: (_) => storage.removeHistoryEntry(item),
+                              background: Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 20),
+                                decoration: BoxDecoration(
+                                  color: AppPalette.danger.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: const Icon(Icons.delete_outline_rounded, color: AppPalette.danger),
+                              ),
+                              child: DrugCard(
+                                drug: d,
+                                isFavorite: storage.isFavorite(d.id),
+                                onTap: () => _openDrug(context, d),
+                                onToggleFavorite: () => storage.toggleFavorite(d),
+                              ),
+                            );
+                          }
+
                           return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
                             decoration: BoxDecoration(
                               color: surface,
                               borderRadius: BorderRadius.circular(16),
@@ -130,7 +170,7 @@ class HistoryScreen extends StatelessWidget {
                               ),
                               trailing: IconButton(
                                 icon: Icon(Icons.close_rounded, size: 19, color: textMuted),
-                                onPressed: () => storage.removeHistoryItem(item.query),
+                                onPressed: () => storage.removeHistoryEntry(item),
                               ),
                             ),
                           );

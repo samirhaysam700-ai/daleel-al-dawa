@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../data/clinical_monographs.dart';
 import '../models/drug.dart';
@@ -32,17 +33,29 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
     _medicalInfo = ClinicalMonographs.resolve(widget.drug);
   }
 
-  void _copyDrugSummary() {
+  String _buildShareText() {
     final d = widget.drug;
     final buf = StringBuffer()
-      ..writeln(d.displayName)
-      ..writeln(d.name.isNotEmpty ? d.name : '')
-      ..writeln('السعر: ${d.price.isNotEmpty ? "${d.price} ج.م" : "غير متوفر"}');
-    if (d.active.isNotEmpty) buf.writeln('المادة الفعالة: ${d.active}');
-    if (d.company.isNotEmpty) buf.writeln('الشركة: ${d.company}');
-    buf.writeln('\nدواعي الاستعمال:\n${_medicalInfo.indications}');
+      ..writeln('💊 ${d.displayName}');
+    if (d.name.isNotEmpty && d.name != d.displayName) {
+      buf.writeln(d.name);
+    }
+    buf.writeln('💰 السعر: ${d.price.isNotEmpty ? "${d.price} ج.م" : "غير متوفر"}');
+    if (d.active.isNotEmpty) buf.writeln('🧪 المادة الفعالة: ${d.active}');
+    if (d.company.isNotEmpty) buf.writeln('🏭 الشركة: ${d.company}');
+    buf.writeln('\n📋 دواعي الاستعمال:\n${_medicalInfo.indications}');
+    buf.writeln('\n⏱️ طريقة الاستخدام والجرعة:\n${_medicalInfo.dosage}');
+    buf.writeln('\n⛔ موانع الاستخدام:\n${_medicalInfo.contraindications}');
+    buf.writeln('\n— عبر تطبيق دليل الدواء');
+    return buf.toString().trim();
+  }
 
-    Clipboard.setData(ClipboardData(text: buf.toString().trim()));
+  void _shareDrug() {
+    Share.share(_buildShareText(), subject: widget.drug.displayName);
+  }
+
+  void _copyDrugSummary() {
+    Clipboard.setData(ClipboardData(text: _buildShareText()));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم نسخ بيانات الدواء')),
     );
@@ -136,6 +149,11 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                                     color: isFav ? const Color(0xFFFF6B81) : Colors.white,
                                   ),
                                   tooltip: 'المفضلة',
+                                ),
+                                IconButton(
+                                  onPressed: _shareDrug,
+                                  icon: const Icon(Icons.share_rounded, color: Colors.white),
+                                  tooltip: 'مشاركة الدواء',
                                 ),
                                 IconButton(
                                   onPressed: _copyDrugSummary,

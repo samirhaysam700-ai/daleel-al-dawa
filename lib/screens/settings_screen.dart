@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../services/app_update_service.dart';
 import '../services/app_version.dart';
@@ -400,6 +401,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // Share App Card
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  onTap: () {
+                    Share.share(
+                      'تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والمثائل والنشرة الطبية.',
+                      subject: 'تطبيق دليل الدواء',
+                    );
+                  },
+                  leading: CircleAvatar(
+                    backgroundColor: isDark ? AppPalette.darkNavIndicator : AppPalette.lightCompanyBg,
+                    child: const Icon(Icons.share_rounded, color: AppPalette.primaryBlue),
+                  ),
+                  title: Text(
+                    'مشاركة التطبيق',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: textPrimary),
+                  ),
+                  subtitle: Text(
+                    'شارك تطبيق دليل الدواء مع أصدقائك وعائلتك',
+                    style: TextStyle(fontSize: 12.5, color: textMuted),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
+                ),
+              ),
 
               // Developer Credit Row
               Container(

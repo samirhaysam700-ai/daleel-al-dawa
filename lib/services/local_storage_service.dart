@@ -68,22 +68,44 @@ class LocalStorageService extends ChangeNotifier {
     await _persistFavorites();
   }
 
-  Future<void> addSearchHistory(String query, {bool fromPhoto = false}) async {
+  Future<void> addSearchHistory(
+    String query, {
+    bool fromPhoto = false,
+    Drug? drug,
+  }) async {
     final cleaned = query.trim();
-    if (cleaned.isEmpty) return;
+    if (cleaned.isEmpty && drug == null) return;
+    final label = cleaned.isNotEmpty ? cleaned : drug!.displayName;
 
-    _history.removeWhere((e) => e.query.toLowerCase() == cleaned.toLowerCase());
+    if (drug != null) {
+      _history.removeWhere((e) =>
+          (e.drug != null && e.drug!.id == drug.id) ||
+          (e.drug == null && e.query.toLowerCase() == label.toLowerCase()));
+    } else {
+      _history.removeWhere(
+          (e) => e.drug == null && e.query.toLowerCase() == label.toLowerCase());
+    }
+
     _history.insert(
       0,
       SearchHistoryItem(
-        query: cleaned,
+        query: label,
         timestamp: DateTime.now(),
         fromPhoto: fromPhoto,
+        drug: drug,
       ),
     );
     if (_history.length > _maxHistoryItems) {
       _history = _history.sublist(0, _maxHistoryItems);
     }
+    notifyListeners();
+    await _persistHistory();
+  }
+
+  Future<void> removeHistoryEntry(SearchHistoryItem item) async {
+    _history.removeWhere((e) =>
+        (item.drug != null && e.drug?.id == item.drug!.id) ||
+        (item.drug == null && e.drug == null && e.query == item.query));
     notifyListeners();
     await _persistHistory();
   }
