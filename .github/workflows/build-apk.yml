@@ -1,0 +1,130 @@
+name: Build Signed Release APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter 3.27.4
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Sync AppVersion from pubspec.yaml
+        run: |
+          RAW_VER=$(grep -E '^version:' pubspec.yaml | head -n 1 | awk '{print $2}')
+          VER_NAME="${RAW_VER%%+*}"
+          BUILD_NUM="${RAW_VER#*+}"
+          if [ "$BUILD_NUM" = "$RAW_VER" ]; then BUILD_NUM="1"; fi
+          echo "VER_NAME=$VER_NAME" >> "$GITHUB_ENV"
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
+          cat > lib/services/app_version.dart <<EOF
+          class AppVersion {
+            AppVersion._();
+
+            static const String versionName = '$VER_NAME';
+            static const int buildNumber = $BUILD_NUM;
+            static const String _owner = 'samirhaysam700-ai';
+            static const String _repo = 'daleel-al-dawa';
+
+            static String get displayLabel => 'v\$versionName';
+            static String get latestReleaseEndpoint =>
+                'https://api.github.com/repos/\$_owner/\$_repo/releases/latest';
+          }
+          EOF
+
+      - name: Bootstrap Android Gradle wrapper
+        run: |
+          flutter create --platforms=android --org com.samirhaysam --project-name daleel_al_dawa /tmp/daleel_scaffold
+          cp -n /tmp/daleel_scaffold/android/gradlew android/gradlew || true
+          cp -n /tmp/daleel_scaffold/android/gradlew.bat android/gradlew.bat || true
+          mkdir -p android/gradle/wrapper
+          cp -n /tmp/daleel_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar || true
+          cp -f /tmp/daleel_scaffold/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
+          sed -i 's|gradle-[0-9.]*-all.zip|gradle-8.7-all.zip|g' android/gradle/wrapper/gradle-wrapper.properties
+          cp -n /tmp/daleel_scaffold/android/settings.gradle android/settings.gradle || true
+          cp -n /tmp/daleel_scaffold/android/build.gradle android/build.gradle || true
+          chmod +x android/gradlew
+
+      - name: Configure Permanent Release Signing
+        env:
+          KEYSTORE_B64: ${{ secrets.DALEEL_KEYSTORE_B64 }}
+          KEY_ALIAS: ${{ secrets.DALEEL_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.DALEEL_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.DALEEL_KEY_PASSWORD }}
+        run: |
+          set +x
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: DALEEL_KEYSTORE_B64 secret is missing!"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/daleel-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=daleel-release.jks
+          EOF
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run unit tests
+        run: flutter test
+
+      - name: Build Signed Release APK
+        run: flutter build apk --release
+
+      - name: Clean up sensitive signing files
+        if: always()
+        run: rm -f android/app/daleel-release.jks android/key.properties
+
+      - name: Prepare Release APK
+        run: |
+          mkdir -p release_out
+          cp build/app/outputs/flutter-apk/app-release.apk "release_out/daleel-al-dawa-v${VER_NAME}.apk"
+          ls -lh release_out/
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daleel-al-dawa-apk
+          path: release_out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VER_NAME}"
+          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — البحث في قاعدة بيانات الأدوية المصرية بالاسم والمادة الفعالة والصورة والباركود."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release_out/*.apk --clobber
+            gh release edit "$TAG" --title "دليل الدواء v${VER_NAME}" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" release_out/*.apk \
+              --title "دليل الدواء v${VER_NAME}" \
+              --notes "$NOTES" \
+              --latest
+          fi
