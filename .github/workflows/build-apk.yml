@@ -45,6 +45,12 @@ jobs:
             static const String _repo = 'daleel-al-dawa';
 
             static String get displayLabel => 'v\$versionName';
+            static String get latestManifestEndpoint =>
+                'https://github.com/\$_owner/\$_repo/releases/latest/download/daleel-delta-manifest.json';
+            static String releaseAssetUrl(String version, String fileName) {
+              final cleanVer = version.replaceFirst(RegExp(r'^[vV]'), '');
+              return 'https://github.com/\$_owner/\$_repo/releases/download/v\$cleanVer/\$fileName';
+            }
             static String get latestReleaseEndpoint =>
                 'https://api.github.com/repos/\$_owner/\$_repo/releases/latest';
             static String get directDownloadLink =>
@@ -134,6 +140,7 @@ jobs:
           new_sha = sha256(new_apk)
           manifest = {
               "version": ver_name,
+              "releaseNotes": f"الإصدار {ver_name} من تطبيق دليل الدواء — تحسينات جديدة وتحديثات في الأداء والتصميم. يمكنك تحميل التحديث في الخلفية وتثبيته في أي وقت.",
               "targetFile": os.path.basename(new_apk),
               "targetSize": new_size,
               "targetSha256": new_sha,
@@ -204,7 +211,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${VER_NAME}"
-          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — دعم تحميل التحديثات تلقائيًا في الخلفية وحفظها محليًا لتثبيتها في أي وقت بدون إعادة التحميل."
+          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — تحسينات جديدة وتحديثات في الأداء والتصميم. يمكنك تحميل التحديث في الخلفية وتثبيته في أي وقت."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release_out/* --clobber
             gh release edit "$TAG" --title "دليل الدواء v${VER_NAME}" --notes "$NOTES" --latest

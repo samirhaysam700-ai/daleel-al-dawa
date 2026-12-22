@@ -35,8 +35,10 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
   final ValueNotifier<String?> _externalQuery = ValueNotifier<String?>(null);
 
   bool _showSplash = true;
-  bool _updateDialogShown = false;
-  bool _readyDialogShown = false;
+  bool _isUpdateDialogOpen = false;
+  String? _shownAvailableVersion;
+  String? _shownReadyVersion;
+  DateTime? _backgroundedAt;
   int _tabIndex = 0;
   int _activeDosesCount = 0;
 
@@ -52,8 +54,20 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _updater.syncNativeState();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _backgroundedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final bgAt = _backgroundedAt;
+      _backgroundedAt = null;
+      // If user left the app and came back, allow showing update prompt again
+      if (bgAt != null &&
+          DateTime.now().difference(bgAt) >= const Duration(seconds: 8) &&
+          !_isUpdateDialogOpen) {
+        _shownAvailableVersion = null;
+        _shownReadyVersion = null;
+      }
+      _updater.checkForUpdates(manual: false);
     }
   }
 
@@ -69,27 +83,36 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
   }
 
   void _maybeShowUpdateDialog() {
-    if (_showSplash || !_updater.hasUpdate) return;
+    if (_showSplash || !_updater.hasUpdate || _isUpdateDialogOpen) return;
     final ctx = _navKey.currentContext;
     if (ctx == null) return;
 
-    // If a background download just finished, show the "Ready to install" dialog once!
     final isReady = _updater.isLatestAlreadyDownloaded;
+    final targetVer = isReady
+        ? (_updater.readyUpdate?.versionName ?? '')
+        : (_updater.availableUpdate?.versionName ??
+            _updater.readyUpdate?.versionName ??
+            '');
+    if (targetVer.isEmpty) return;
+
     if (isReady) {
-      if (_readyDialogShown) return;
-      _readyDialogShown = true;
-      _updateDialogShown = true;
+      if (_shownReadyVersion == targetVer) return;
+      _shownReadyVersion = targetVer;
+      _shownAvailableVersion = targetVer;
     } else {
-      // When auto-background download is actively downloading silently, don't interrupt
-      // the user with a modal dialog; wait until it finishes downloading!
       if (_updater.downloading) return;
-      if (_updateDialogShown) return;
-      _updateDialogShown = true;
+      if (_shownAvailableVersion == targetVer) return;
+      _shownAvailableVersion = targetVer;
     }
+
+    _isUpdateDialogOpen = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final dialogCtx = _navKey.currentContext;
-      if (dialogCtx == null || !mounted || !_updater.hasUpdate) return;
+      if (dialogCtx == null || !mounted || !_updater.hasUpdate) {
+        _isUpdateDialogOpen = false;
+        return;
+      }
 
       showDialog<void>(
         context: dialogCtx,
@@ -124,12 +147,11 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
                   title: Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(11),
+                      ClipOval(
                         child: Image.asset(
-                          'assets/images/app_logo.png',
-                          width: 40,
-                          height: 40,
+                          'assets/images/app_logo_circle.png',
+                          width: 42,
+                          height: 42,
                           fit: BoxFit.cover,
                         ),
                       ),
@@ -283,7 +305,9 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
             ),
           );
         },
-      );
+      ).whenComplete(() {
+        _isUpdateDialogOpen = false;
+      });
     });
   }
 
