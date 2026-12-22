@@ -269,7 +269,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ],
-                    if (up.statusMessage != null) ...[
+                    if (up.isLatestAlreadyDownloaded && up.readyUpdate != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppPalette.pricePillBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: AppPalette.pricePillText,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'التحديث v${up.readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت بدون إعادة تحميل',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppPalette.pricePillText,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (up.statusMessage != null) ...[
                       const SizedBox(height: 10),
                       Text(
                         up.statusMessage!,
@@ -285,6 +315,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       LinearProgressIndicator(
                         value: up.downloadProgress > 0 ? up.downloadProgress : null,
                         borderRadius: BorderRadius.circular(6),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'التحميل مستمر في الخلفية حتى عند الخروج من التطبيق',
+                        style: TextStyle(fontSize: 12, color: textMuted),
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -305,11 +340,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             label: const Text('التحقق من التحديث'),
                           ),
                         ),
-                        if (available != null) ...[
+                        if (up.isLatestAlreadyDownloaded && up.readyUpdate != null) ...[
                           const SizedBox(width: 10),
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: up.downloading ? null : up.downloadAndInstallUpdate,
+                              onPressed: up.installing ? null : up.installReadyUpdate,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF1B8A5A),
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.install_mobile_rounded, size: 18),
+                              label: const Text('تثبيت التحديث الآن'),
+                            ),
+                          ),
+                        ] else if (available != null) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: up.downloading ? null : up.downloadOrInstallUpdate,
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppPalette.primaryBlue,
                                 foregroundColor: Colors.white,
@@ -317,15 +365,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               icon: const Icon(Icons.download_rounded, size: 18),
                               label: Text(
                                 available.hasDeltaPatch
-                                    ? 'تحديث ذكي (${available.formattedSize})'
+                                    ? 'تحميل بالخلفية (${available.formattedSize})'
                                     : (available.formattedSize.isNotEmpty
-                                        ? 'تحديث (${available.formattedSize})'
-                                        : 'تحديث الآن'),
+                                        ? 'تحميل (${available.formattedSize})'
+                                        : 'تحميل بالخلفية'),
                               ),
                             ),
                           ),
                         ],
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    Divider(color: border, height: 1),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      value: up.autoBackgroundDownload,
+                      activeColor: AppPalette.primaryBlue,
+                      onChanged: up.setAutoBackgroundDownload,
+                      title: Text(
+                        'التحميل التلقائي في الخلفية',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'يحمّل التحديثات تلقائيًا ويحفظها لتثبيتها في أي وقت دون إعادة التحميل',
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
                     ),
                   ],
                 ),

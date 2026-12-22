@@ -1,10 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 
 import 'app_version.dart';
 
@@ -35,7 +34,7 @@ class AppUpdateInfo {
   int get effectiveDownloadBytes =>
       hasDeltaPatch ? deltaPatchSizeBytes : fullApkSizeBytes;
 
-  static String _fmtMb(int bytes) {
+  static String formatBytes(int bytes) {
     if (bytes <= 0) return '';
     final mb = bytes / (1024 * 1024);
     if (mb < 1.0) {
@@ -44,32 +43,69 @@ class AppUpdateInfo {
     return '${mb.toStringAsFixed(1)} MB';
   }
 
-  String get formattedSize => _fmtMb(effectiveDownloadBytes);
-  String get formattedFullSize => _fmtMb(fullApkSizeBytes);
+  String get formattedSize => formatBytes(effectiveDownloadBytes);
+  String get formattedFullSize => formatBytes(fullApkSizeBytes);
 }
 
-/// Checks for newer releases and installs updates directly on Android using
-/// Smart Binary Delta Patching (downloads only the changed bytes when installed,
-/// falling back to the full APK automatically if needed).
-/// Intentionally keeps all user-facing messages neutral without revealing the hosting source.
+class ReadyUpdateInfo {
+  final String versionName;
+  final String apkPath;
+  final int fileSizeBytes;
+  final String releaseNotes;
+
+  const ReadyUpdateInfo({
+    required this.versionName,
+    required this.apkPath,
+    required this.fileSizeBytes,
+    required this.releaseNotes,
+  });
+
+  String get formattedSize => AppUpdateInfo.formatBytes(fileSizeBytes);
+}
+
+/// Manages background updates and persistent local APK caching on Android:
+/// - Downloads & applies Smart Binary Delta Patches inside an Android Foreground Service
+///   (and periodic WorkManager checks) so updates finish even if the user leaves the app.
+/// - Persists verified APKs in app-private storage so a downloaded update is NEVER
+///   re-downloaded and can be installed anytime (even offline).
+/// - Intentionally keeps all user-facing messages neutral without revealing the hosting source.
 class AppUpdateService extends ChangeNotifier {
   static const MethodChannel _channel =
       MethodChannel('com.samirhaysam.daleelaldawa/updater');
 
   bool _checking = false;
   bool _downloading = false;
+  bool _installing = false;
+  bool _autoBackgroundDownload = true;
   double _downloadProgress = 0;
   String? _latestVersionChecked;
   AppUpdateInfo? _availableUpdate;
+  ReadyUpdateInfo? _readyUpdate;
   String? _statusMessage;
+  Timer? _pollTimer;
 
   bool get checking => _checking;
   bool get downloading => _downloading;
+  bool get installing => _installing;
+  bool get autoBackgroundDownload => _autoBackgroundDownload;
   double get downloadProgress => _downloadProgress;
   String? get latestVersionChecked => _latestVersionChecked;
   AppUpdateInfo? get availableUpdate => _availableUpdate;
+  ReadyUpdateInfo? get readyUpdate => _readyUpdate;
   String? get statusMessage => _statusMessage;
-  bool get hasUpdate => _availableUpdate != null;
+
+  bool get hasReadyUpdate => _readyUpdate != null;
+  bool get hasUpdate => _readyUpdate != null || _availableUpdate != null;
+
+  /// True when the latest available update (or any ready update if offline)
+  /// is already downloaded & verified locally, so no download is needed.
+  bool get isLatestAlreadyDownloaded {
+    final ready = _readyUpdate;
+    if (ready == null) return false;
+    final avail = _availableUpdate;
+    if (avail == null) return true;
+    return compareSemVer(ready.versionName, avail.versionName) >= 0;
+  }
 
   static int compareSemVer(String a, String b) {
     List<int> parse(String v) {
@@ -89,8 +125,122 @@ class AppUpdateService extends ChangeNotifier {
     return 0;
   }
 
+  Future<void> init() async {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onInstallFromNotification') {
+        await syncNativeState();
+        if (_readyUpdate != null) {
+          await installReadyUpdate();
+        }
+      }
+    });
+
+    await syncNativeState();
+
+    // Check if the user opened the app by tapping the "Update ready to install" notification
+    try {
+      final triggered =
+          await _channel.invokeMethod<bool>('consumeNotificationInstallTrigger');
+      if (triggered == true && _readyUpdate != null) {
+        await installReadyUpdate();
+        return;
+      }
+    } catch (_) {}
+
+    await checkForUpdates(manual: false);
+  }
+
+  Future<void> syncNativeState() async {
+    try {
+      final raw = await _channel.invokeMethod<dynamic>('getUpdateState');
+      if (raw is! Map) return;
+
+      final wasDownloading = _downloading;
+      _downloading = raw['isDownloading'] == true;
+      _downloadProgress = (raw['progress'] as num?)?.toDouble() ?? 0.0;
+      _autoBackgroundDownload = raw['autoBgDownload'] != false;
+
+      final nativeStatus = (raw['statusText'] ?? '').toString().trim();
+      final nativeError = (raw['lastError'] ?? '').toString().trim();
+
+      final readyMap = raw['readyUpdate'];
+      if (readyMap is Map) {
+        final ver = (readyMap['versionName'] ?? '').toString().trim();
+        final path = (readyMap['apkPath'] ?? '').toString().trim();
+        if (ver.isNotEmpty && path.isNotEmpty) {
+          _readyUpdate = ReadyUpdateInfo(
+            versionName: ver,
+            apkPath: path,
+            fileSizeBytes: (readyMap['fileSize'] as num?)?.toInt() ?? 0,
+            releaseNotes: (readyMap['releaseNotes'] ?? '').toString().trim(),
+          );
+          if (_latestVersionChecked == null ||
+              compareSemVer(ver, _latestVersionChecked!) > 0) {
+            _latestVersionChecked = ver;
+          }
+        } else {
+          _readyUpdate = null;
+        }
+      } else {
+        _readyUpdate = null;
+      }
+
+      if (_downloading) {
+        if (nativeStatus.isNotEmpty) _statusMessage = nativeStatus;
+        _ensurePolling();
+      } else {
+        _stopPolling();
+        if (wasDownloading) {
+          if (_readyUpdate != null) {
+            _statusMessage =
+                'التحديث v${_readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت';
+          } else if (nativeError.isNotEmpty) {
+            _statusMessage = nativeError;
+          }
+        } else if (_readyUpdate != null && (_statusMessage == null || _statusMessage!.isEmpty)) {
+          _statusMessage =
+              'التحديث v${_readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت';
+        }
+      }
+
+      notifyListeners();
+    } catch (_) {
+      // Safe fallback in unit tests or non-Android environments
+    }
+  }
+
+  void _ensurePolling() {
+    if (_pollTimer != null) return;
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 450), (_) {
+      syncNativeState();
+    });
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+  Future<void> setAutoBackgroundDownload(bool enabled) async {
+    _autoBackgroundDownload = enabled;
+    notifyListeners();
+    try {
+      await _channel.invokeMethod<dynamic>(
+        'setAutoBackgroundDownload',
+        {'enabled': enabled},
+      );
+    } catch (_) {}
+
+    if (enabled && _availableUpdate != null && !isLatestAlreadyDownloaded && !_downloading) {
+      await startBackgroundDownload();
+    }
+  }
+
   Future<void> checkForUpdates({bool manual = false}) async {
-    if (_checking || _downloading) return;
+    if (_checking) return;
+    await syncNativeState();
+    if (_downloading) return;
+
     _checking = true;
     if (manual) _statusMessage = 'جاري التحقق من التحديثات...';
     notifyListeners();
@@ -112,8 +262,13 @@ class AppUpdateService extends ChangeNotifier {
       }
 
       if (resp.statusCode != 200) {
-        _statusMessage =
-            manual ? 'تعذّر التحقق من التحديثات حاليًا، حاول لاحقًا' : null;
+        if (_readyUpdate != null) {
+          _statusMessage =
+              'التحديث v${_readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت';
+        } else {
+          _statusMessage =
+              manual ? 'تعذّر التحقق من التحديثات حاليًا، حاول لاحقًا' : null;
+        }
         return;
       }
 
@@ -155,6 +310,20 @@ class AppUpdateService extends ChangeNotifier {
       if (latestVer.isNotEmpty &&
           apkUrl.isNotEmpty &&
           compareSemVer(latestVer, AppVersion.versionName) > 0) {
+        // Already downloaded this exact (or newer) version? NEVER re-download!
+        if (_readyUpdate != null &&
+            compareSemVer(_readyUpdate!.versionName, latestVer) >= 0) {
+          _availableUpdate = AppUpdateInfo(
+            versionName: latestVer,
+            releaseNotes: notes,
+            fullApkUrl: apkUrl,
+            fullApkSizeBytes: apkSize,
+          );
+          _statusMessage =
+              'التحديث v${_readyUpdate!.versionName} محمّل مسبقًا وجاهز للتثبيت في أي وقت';
+          return;
+        }
+
         // Check whether a tiny binary delta patch matches our currently installed APK
         String? deltaUrl;
         int deltaSize = 0;
@@ -216,173 +385,130 @@ class AppUpdateService extends ChangeNotifier {
         _statusMessage = _availableUpdate!.hasDeltaPatch
             ? 'يتوفر تحديث ذكي v$latestVer (${_availableUpdate!.formattedSize} فقط بدل ${_availableUpdate!.formattedFullSize})'
             : 'يتوفر إصدار جديد v$latestVer';
+
+        // If auto-background download is enabled, start downloading silently right away!
+        if (_autoBackgroundDownload && !manual) {
+          _checking = false;
+          notifyListeners();
+          await startBackgroundDownload();
+          return;
+        }
       } else {
         _availableUpdate = null;
         _statusMessage =
             manual ? 'أنت تستخدم أحدث إصدار (${AppVersion.displayLabel})' : null;
       }
     } catch (_) {
-      _statusMessage =
-          manual ? 'تعذّر الاتصال بخدمة التحديثات، تحقق من الإنترنت' : null;
+      if (_readyUpdate != null) {
+        _statusMessage =
+            'التحديث v${_readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت';
+      } else {
+        _statusMessage =
+            manual ? 'تعذّر الاتصال بخدمة التحديثات، تحقق من الإنترنت' : null;
+      }
     } finally {
       _checking = false;
       notifyListeners();
     }
   }
 
-  Future<File> _downloadFile(
-    String url,
-    File target,
-    int expectedBytes,
-    String labelPrefix,
-  ) async {
-    final tmpFile = File('${target.path}.tmp');
-    if (await tmpFile.exists()) await tmpFile.delete();
+  /// Starts downloading & patching in the Android Foreground Service so the
+  /// download continues reliably even if the user minimizes or closes the app.
+  Future<void> startBackgroundDownload() async {
+    if (_downloading) return;
 
-    HttpClient? client;
-    IOSink? sink;
+    // If the latest update is already cached locally, never re-download!
+    if (isLatestAlreadyDownloaded) {
+      await installReadyUpdate();
+      return;
+    }
+
+    final update = _availableUpdate;
+    if (update == null) return;
+
     try {
-      client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 25)
-        ..idleTimeout = const Duration(seconds: 60);
+      _downloading = true;
+      _downloadProgress = 0;
+      _statusMessage = 'جاري بدء التحميل في الخلفية...';
+      notifyListeners();
 
-      final req = await client.getUrl(Uri.parse(url));
-      req.followRedirects = true;
-      req.maxRedirects = 10;
-      req.headers.set(HttpHeaders.userAgentHeader, 'DaleelAlDawa-Updater');
-      final resp = await req.close().timeout(const Duration(seconds: 45));
-      if (resp.statusCode != 200) {
-        await resp.drain<void>();
-        throw Exception('HTTP ${resp.statusCode}');
+      final res = await _channel.invokeMethod<String>('startBackgroundDownload', {
+        'versionName': update.versionName,
+        'releaseNotes': update.releaseNotes,
+        'fullApkUrl': update.fullApkUrl,
+        'fullApkSize': update.fullApkSizeBytes,
+        'deltaUrl': update.deltaPatchUrl,
+        'deltaSize': update.deltaPatchSizeBytes,
+        'expectedSha256': update.targetApkSha256,
+      });
+
+      if (res == 'already_ready') {
+        _downloading = false;
+        await syncNativeState();
+        return;
       }
 
-      final total = resp.contentLength > 0 ? resp.contentLength : expectedBytes;
-      sink = tmpFile.openWrite();
-      int received = 0;
-      DateTime lastEmit = DateTime.now();
-
-      await for (final chunk in resp) {
-        sink.add(chunk);
-        received += chunk.length;
-        final now = DateTime.now();
-        if (total > 0 && now.difference(lastEmit).inMilliseconds >= 90) {
-          lastEmit = now;
-          _downloadProgress = (received / total).clamp(0.0, 1.0);
-          _statusMessage = '$labelPrefix ${(_downloadProgress * 100).round()}%';
-          notifyListeners();
-        }
-      }
-
-      await sink.flush();
-      await sink.close();
-      sink = null;
-
-      if (await target.exists()) await target.delete();
-      await tmpFile.rename(target.path);
-      return target;
+      _ensurePolling();
     } catch (_) {
-      try {
-        await sink?.close();
-      } catch (_) {}
-      try {
-        if (await tmpFile.exists()) await tmpFile.delete();
-      } catch (_) {}
-      rethrow;
-    } finally {
-      try {
-        client?.close(force: true);
-      } catch (_) {}
+      _downloading = false;
+      _statusMessage = 'تعذّر بدء التحميل في الخلفية، حاول مرة أخرى لاحقًا';
+      notifyListeners();
     }
   }
 
-  Future<void> downloadAndInstallUpdate() async {
-    final update = _availableUpdate;
-    if (update == null || _downloading) return;
+  /// Installs the already-downloaded & verified APK directly without re-downloading.
+  Future<void> installReadyUpdate() async {
+    final ready = _readyUpdate;
+    if (ready == null || _installing) return;
 
-    _downloading = true;
-    _downloadProgress = 0;
+    _installing = true;
+    _statusMessage = 'جاري فتح شاشة تثبيت الإصدار v${ready.versionName}...';
     notifyListeners();
 
     try {
-      final dir = await getTemporaryDirectory();
-      final safeVer =
-          update.versionName.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
-      final finalApkFile = File('${dir.path}/daleel_update_v$safeVer.apk');
-      bool apkReady = false;
-
-      // 1. Try Smart Binary Delta Patch first (saves 85–95% bandwidth!)
-      if (update.hasDeltaPatch) {
-        final patchFile = File('${dir.path}/daleel_patch_v$safeVer.wdp1');
-        try {
-          _statusMessage =
-              'جاري تحميل التحديث الجزئي (${update.formattedSize})...';
-          notifyListeners();
-          await _downloadFile(
-            update.deltaPatchUrl!,
-            patchFile,
-            update.deltaPatchSizeBytes,
-            'جاري تحميل التحديث الجزئي...',
-          );
-
-          _downloadProgress = 1.0;
-          _statusMessage = 'جاري دمج التحديث محليًا والتحقق من السلامة...';
-          notifyListeners();
-
-          final patchRes =
-              await _channel.invokeMethod<dynamic>('applyDeltaPatch', {
-            'patchPath': patchFile.path,
-            'outputApkPath': finalApkFile.path,
-            'expectedSha256': update.targetApkSha256 ?? '',
-          });
-
-          try {
-            if (await patchFile.exists()) await patchFile.delete();
-          } catch (_) {}
-
-          if (patchRes is Map && patchRes['ok'] == true) {
-            apkReady = true;
-          }
-        } catch (_) {
-          try {
-            if (await patchFile.exists()) await patchFile.delete();
-          } catch (_) {}
-        }
-      }
-
-      // 2. Automatic safe fallback to full APK if delta unavailable or failed
-      if (!apkReady) {
-        _downloadProgress = 0;
-        _statusMessage = 'جاري تحميل التحديث v${update.versionName}...';
-        notifyListeners();
-        await _downloadFile(
-          update.fullApkUrl,
-          finalApkFile,
-          update.fullApkSizeBytes,
-          'جاري التحميل...',
-        );
-      }
-
-      _downloadProgress = 1.0;
-      _statusMessage = 'جاري فتح شاشة تثبيت التحديث...';
-      notifyListeners();
-
       final installStatus = await _channel.invokeMethod<String>('installApk', {
-        'path': finalApkFile.path,
+        'path': ready.apkPath,
       });
 
       if (installStatus == 'needs_permission') {
         _statusMessage =
-            'اسمح للتطبيق بتثبيت التحديثات من الإعدادات ثم اضغط التثبيت مرة أخرى';
+            'اسمح للتطبيق بتثبيت التحديثات من الإعدادات ثم اضغط «تثبيت التحديث الآن» مرة أخرى (الملف محفوظ ولن يُعاد تحميله)';
       } else if (installStatus == 'corrupt_apk') {
-        _statusMessage = 'ملف التحديث غير مكتمل، يرجى المحاولة مجددًا';
+        _readyUpdate = null;
+        _statusMessage = 'ملف التحديث غير مكتمل، يرجى إعادة التحميل';
       } else {
-        _statusMessage = 'أكمل تثبيت الإصدار الجديد من نافذة النظام';
+        _statusMessage = 'أكمل تثبيت الإصدار v${ready.versionName} من نافذة النظام';
       }
     } catch (_) {
-      _statusMessage = 'تعذّر تحميل التحديث، حاول مرة أخرى لاحقًا';
+      _statusMessage = 'تعذّر فتح شاشة التثبيت، يمكنك المحاولة مجددًا في أي وقت';
     } finally {
-      _downloading = false;
+      _installing = false;
       notifyListeners();
     }
+  }
+
+  /// Convenience entry point used by action buttons: installs immediately if already
+  /// downloaded, otherwise starts background download.
+  Future<void> downloadOrInstallUpdate() async {
+    if (isLatestAlreadyDownloaded) {
+      await installReadyUpdate();
+    } else {
+      await startBackgroundDownload();
+    }
+  }
+
+  Future<void> clearReadyUpdate() async {
+    try {
+      await _channel.invokeMethod<dynamic>('clearReadyUpdate');
+    } catch (_) {}
+    _readyUpdate = null;
+    _statusMessage = 'تم حذف ملف التحديث المحفوظ';
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _stopPolling();
+    super.dispose();
   }
 }

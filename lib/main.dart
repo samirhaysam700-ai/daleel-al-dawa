@@ -27,7 +27,8 @@ class DaleelAlDawaApp extends StatefulWidget {
   State<DaleelAlDawaApp> createState() => _DaleelAlDawaAppState();
 }
 
-class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
+class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   final LocalStorageService _storage = LocalStorageService();
   final AppUpdateService _updater = AppUpdateService();
@@ -36,19 +37,29 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
 
   bool _showSplash = true;
   bool _updateDialogShown = false;
+  bool _readyDialogShown = false;
   int _tabIndex = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _themeService.load();
     _storage.load();
     _updater.addListener(_maybeShowUpdateDialog);
-    _updater.checkForUpdates(manual: false);
+    _updater.init();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _updater.syncNativeState();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _updater.removeListener(_maybeShowUpdateDialog);
     _externalQuery.dispose();
     _storage.dispose();
@@ -58,10 +69,23 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
   }
 
   void _maybeShowUpdateDialog() {
-    if (_showSplash || _updateDialogShown || !_updater.hasUpdate) return;
+    if (_showSplash || !_updater.hasUpdate) return;
     final ctx = _navKey.currentContext;
     if (ctx == null) return;
-    _updateDialogShown = true;
+
+    // If a background download just finished, show the "Ready to install" dialog once!
+    final isReady = _updater.isLatestAlreadyDownloaded;
+    if (isReady) {
+      if (_readyDialogShown) return;
+      _readyDialogShown = true;
+      _updateDialogShown = true;
+    } else {
+      // When auto-background download is actively downloading silently, don't interrupt
+      // the user with a modal dialog; wait until it finishes downloading!
+      if (_updater.downloading) return;
+      if (_updateDialogShown) return;
+      _updateDialogShown = true;
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final dialogCtx = _navKey.currentContext;
@@ -81,8 +105,19 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
             child: AnimatedBuilder(
               animation: _updater,
               builder: (_, __) {
+                final ready = _updater.readyUpdate;
                 final info = _updater.availableUpdate;
-                if (info == null) return const SizedBox.shrink();
+                final readyNow = _updater.isLatestAlreadyDownloaded && ready != null;
+                final verLabel = readyNow
+                    ? ready.versionName
+                    : (info?.versionName ?? ready?.versionName ?? '');
+                final notes = readyNow
+                    ? (ready.releaseNotes.isNotEmpty
+                        ? ready.releaseNotes
+                        : (info?.releaseNotes ?? ''))
+                    : (info?.releaseNotes ?? '');
+
+                if (verLabel.isEmpty) return const SizedBox.shrink();
 
                 return AlertDialog(
                   backgroundColor: bg,
@@ -104,7 +139,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'يتوفر تحديث جديد',
+                              readyNow ? 'التحديث جاهز للتثبيت' : 'يتوفر تحديث جديد',
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w800,
@@ -112,7 +147,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                               ),
                             ),
                             Text(
-                              '${AppVersion.displayLabel}  ←  v${info.versionName}',
+                              '${AppVersion.displayLabel}  ←  v$verLabel',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -128,7 +163,37 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (info.hasDeltaPatch)
+                      if (readyNow)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: AppPalette.pricePillBg,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: AppPalette.pricePillText,
+                                size: 18,
+                              ),
+                              SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'تم التحميل في الخلفية — جاهز للتثبيت فورًا في أي وقت بدون إعادة تحميل',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppPalette.pricePillText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (info != null && info.hasDeltaPatch)
                         Container(
                           width: double.infinity,
                           margin: const EdgeInsets.only(bottom: 10),
@@ -154,9 +219,9 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                             ],
                           ),
                         ),
-                      if (info.releaseNotes.isNotEmpty)
+                      if (notes.isNotEmpty)
                         Text(
-                          info.releaseNotes,
+                          notes,
                           style: TextStyle(fontSize: 13.5, color: textPrimary, height: 1.55),
                         ),
                       if (_updater.downloading) ...[
@@ -167,7 +232,7 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          _updater.statusMessage ?? 'جاري التحميل...',
+                          _updater.statusMessage ?? 'جاري التحميل في الخلفية...',
                           style: TextStyle(fontSize: 12.5, color: textMuted),
                         ),
                       ] else if (_updater.statusMessage != null &&
@@ -182,22 +247,36 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                   ),
                   actions: [
                     TextButton(
-                      onPressed: _updater.downloading ? null : () => Navigator.pop(dCtx),
-                      child: const Text('لاحقًا'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _updater.downloading ? null : _updater.downloadAndInstallUpdate,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppPalette.primaryBlue,
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: Text(
-                        info.formattedSize.isNotEmpty
-                            ? 'تحديث الآن (${info.formattedSize})'
-                            : 'تحديث الآن',
+                      onPressed: () => Navigator.pop(dCtx),
+                      child: Text(
+                        _updater.downloading ? 'إكمال في الخلفية' : 'لاحقًا',
                       ),
                     ),
+                    if (!_updater.downloading)
+                      FilledButton.icon(
+                        onPressed: _updater.installing
+                            ? null
+                            : _updater.downloadOrInstallUpdate,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: readyNow
+                              ? const Color(0xFF1B8A5A)
+                              : AppPalette.primaryBlue,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: Icon(
+                          readyNow
+                              ? Icons.install_mobile_rounded
+                              : Icons.download_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          readyNow
+                              ? 'تثبيت الآن'
+                              : (info != null && info.formattedSize.isNotEmpty
+                                  ? 'تحميل في الخلفية (${info.formattedSize})'
+                                  : 'تحميل في الخلفية'),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -291,10 +370,16 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp> {
                               NavigationDestination(
                                 icon: Badge(
                                   isLabelVisible: _updater.hasUpdate,
+                                  backgroundColor: _updater.hasReadyUpdate
+                                      ? const Color(0xFF1B8A5A)
+                                      : null,
                                   child: const Icon(Icons.settings_outlined),
                                 ),
                                 selectedIcon: Badge(
                                   isLabelVisible: _updater.hasUpdate,
+                                  backgroundColor: _updater.hasReadyUpdate
+                                      ? const Color(0xFF1B8A5A)
+                                      : null,
                                   child: const Icon(Icons.settings_rounded),
                                 ),
                                 label: 'الإعدادات',

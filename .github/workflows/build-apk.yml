@@ -204,7 +204,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${VER_NAME}"
-          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — صفحة تفاصيل كاملة للأدوية مع النشرة الطبية وتحديث ذكي جزئي موفّر للبيانات."
+          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — دعم تحميل التحديثات تلقائيًا في الخلفية وحفظها محليًا لتثبيتها في أي وقت بدون إعادة التحميل."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release_out/* --clobber
             gh release edit "$TAG" --title "دليل الدواء v${VER_NAME}" --notes "$NOTES" --latest
