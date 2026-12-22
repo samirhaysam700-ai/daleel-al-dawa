@@ -62,7 +62,12 @@ jobs:
           cp -f /tmp/daleel_scaffold/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
           sed -i 's|gradle-[0-9.]*-all.zip|gradle-8.7-all.zip|g' android/gradle/wrapper/gradle-wrapper.properties
           cp -n /tmp/daleel_scaffold/android/settings.gradle android/settings.gradle || true
+          sed -i -E 's|id ["'\'']com\.android\.application["'\''] version ["'\''][0-9.]+["'\'']|id "com.android.application" version "8.5.2"|g' android/settings.gradle
+          sed -i -E 's|id ["'\'']org\.jetbrains\.kotlin\.android["'\''] version ["'\''][0-9.]+["'\'']|id "org.jetbrains.kotlin.android" version "1.9.24"|g' android/settings.gradle
+          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n        mavenCentral()|g' android/settings.gradle
           cp -n /tmp/daleel_scaffold/android/build.gradle android/build.gradle || true
+          sed -i 's|mavenCentral()|maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }\n        mavenCentral()|g' android/build.gradle
+          cat android/settings.gradle
           chmod +x android/gradlew
 
       - name: Configure Permanent Release Signing
