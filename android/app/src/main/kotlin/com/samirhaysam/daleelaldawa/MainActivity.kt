@@ -46,12 +46,74 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // 2. Native Android PackageInstaller APK Updater Channel
+        // 2. Native Android PackageInstaller & Smart Delta Patch Updater Channel
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             UPDATER_CHANNEL
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "getInstalledApkInfo" -> {
+                    Thread {
+                        try {
+                            val srcPath = applicationInfo.sourceDir
+                            val srcFile = File(srcPath)
+                            if (!srcFile.exists()) {
+                                runOnUiThread { result.success(null) }
+                                return@Thread
+                            }
+                            val sha = DeltaPatcher.sha256OfFile(srcFile)
+                            val payload = mapOf(
+                                "path" to srcPath,
+                                "size" to srcFile.length(),
+                                "sha256" to sha
+                            )
+                            runOnUiThread { result.success(payload) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("APK_INFO_ERR", e.message, null) }
+                        }
+                    }.start()
+                }
+
+                "applyDeltaPatch" -> {
+                    val patchPath = call.argument<String>("patchPath")
+                    val outputApkPath = call.argument<String>("outputApkPath")
+                    val expectedSha256 = call.argument<String>("expectedSha256")
+                    if (patchPath.isNullOrBlank() || outputApkPath.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "patchPath and outputApkPath required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val oldApk = File(applicationInfo.sourceDir)
+                            val res = DeltaPatcher.applyPatch(
+                                oldFile = oldApk,
+                                patchFile = File(patchPath),
+                                outFile = File(outputApkPath),
+                                expectedSha256 = expectedSha256
+                            )
+                            runOnUiThread {
+                                result.success(
+                                    mapOf(
+                                        "ok" to res.ok,
+                                        "sha256" to res.sha256,
+                                        "error" to res.error
+                                    )
+                                )
+                            }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.success(
+                                    mapOf(
+                                        "ok" to false,
+                                        "sha256" to "",
+                                        "error" to (e.message ?: "Patch failed")
+                                    )
+                                )
+                            }
+                        }
+                    }.start()
+                }
+
                 "installApk" -> {
                     val path = call.argument<String>("path") ?: ""
                     val apkFile = File(path)

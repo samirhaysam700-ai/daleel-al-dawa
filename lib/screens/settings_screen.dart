@@ -301,9 +301,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               icon: const Icon(Icons.download_rounded, size: 18),
                               label: Text(
-                                available.formattedSize.isNotEmpty
-                                    ? 'تحديث (${available.formattedSize})'
-                                    : 'تحديث الآن',
+                                available.hasDeltaPatch
+                                    ? 'تحديث ذكي (${available.formattedSize})'
+                                    : (available.formattedSize.isNotEmpty
+                                        ? 'تحديث (${available.formattedSize})'
+                                        : 'تحديث الآن'),
                               ),
                             ),
                           ),

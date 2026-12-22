@@ -99,10 +99,88 @@ jobs:
         if: always()
         run: rm -f android/app/daleel-release.jks android/key.properties
 
-      - name: Prepare Release APK
+      - name: Prepare Release APK & Smart Delta Patches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p release_out
-          cp build/app/outputs/flutter-apk/app-release.apk "release_out/daleel-al-dawa-v${VER_NAME}.apk"
+          sudo apt-get update -qq && sudo apt-get install -y -qq bsdiff
+          mkdir -p release_out prev_apks
+          NEW_APK="release_out/daleel-al-dawa-v${VER_NAME}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$NEW_APK"
+
+          python3 - <<'PY'
+          import concurrent.futures, glob, hashlib, json, os, subprocess
+
+          ver_name = os.environ["VER_NAME"]
+          tag = f"v{ver_name}"
+          new_apk = f"release_out/daleel-al-dawa-v{ver_name}.apk"
+          new_size = os.path.getsize(new_apk)
+
+          def sha256(path):
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(65536), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          new_sha = sha256(new_apk)
+          manifest = {
+              "version": ver_name,
+              "targetFile": os.path.basename(new_apk),
+              "targetSize": new_size,
+              "targetSha256": new_sha,
+              "patches": [],
+          }
+
+          # Find up to 5 previous releases to build binary delta patches from
+          tags_raw = subprocess.run(
+              ["gh", "release", "list", "--limit", "10", "--json", "tagName", "--jq", ".[].tagName"],
+              capture_output=True, text=True, check=False
+          ).stdout.splitlines()
+          prev_tags = [t.strip() for t in tags_raw if t.strip() and t.strip() != tag][:5]
+
+          def build_one(ptag):
+              pver = ptag.lstrip("vV")
+              pdir = os.path.join("prev_apks", pver)
+              os.makedirs(pdir, exist_ok=True)
+              dl = subprocess.run(
+                  ["gh", "release", "download", ptag, "-p", "*.apk", "-D", pdir, "--clobber"],
+                  capture_output=True, text=True, check=False
+              )
+              if dl.returncode != 0:
+                  return None
+              apks = glob.glob(os.path.join(pdir, "*.apk"))
+              if not apks:
+                  return None
+              old_apk = apks[0]
+              old_sha = sha256(old_apk)
+              patch_name = f"daleel-delta-v{pver}-to-v{ver_name}.wdp1"
+              patch_path = os.path.join("release_out", patch_name)
+              res = subprocess.run(
+                  ["python3", ".github/scripts/make_wdp1_patch.py", old_apk, new_apk, patch_path],
+                  check=False
+              )
+              if res.returncode == 0 and os.path.exists(patch_path):
+                  psize = os.path.getsize(patch_path)
+                  if psize < int(new_size * 0.80):
+                      return {
+                          "fromVersion": pver,
+                          "fromSha256": old_sha,
+                          "patchFile": patch_name,
+                          "patchSize": psize,
+                      }
+                  os.remove(patch_path)
+              return None
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              for entry in pool.map(build_one, prev_tags):
+                  if entry:
+                      manifest["patches"].append(entry)
+
+          with open("release_out/daleel-delta-manifest.json", "w", encoding="utf-8") as mf:
+              json.dump(manifest, mf, indent=2)
+          print("Delta manifest:", json.dumps(manifest, indent=2))
+          PY
           ls -lh release_out/
 
       - name: Upload Build Artifact
@@ -118,12 +196,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${VER_NAME}"
-          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — البحث في قاعدة بيانات الأدوية المصرية بالاسم والمادة الفعالة والصورة والباركود."
+          NOTES="الإصدار ${VER_NAME} من تطبيق دليل الدواء — صفحة تفاصيل كاملة للأدوية مع النشرة الطبية وتحديث ذكي جزئي موفّر للبيانات."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release_out/*.apk --clobber
+            gh release upload "$TAG" release_out/* --clobber
             gh release edit "$TAG" --title "دليل الدواء v${VER_NAME}" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" release_out/*.apk \
+            gh release create "$TAG" release_out/* \
               --title "دليل الدواء v${VER_NAME}" \
               --notes "$NOTES" \
               --latest
