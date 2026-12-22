@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   final ImagePicker _picker = ImagePicker();
+  Timer? _debounce;
 
   List<Drug> _results = [];
   String _activeQuery = '';
@@ -57,6 +59,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     widget.externalQuery.removeListener(_handleExternalQuery);
     _scrollCtrl.dispose();
     _searchCtrl.dispose();
@@ -80,6 +83,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _resetToCleanState() {
+    _debounce?.cancel();
     _requestId++;
     _searchCtrl.clear();
     setState(() {
@@ -94,11 +98,44 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    final trimmed = value.replaceAll('%', '').trim();
+    if (trimmed.isEmpty) {
+      _requestId++;
+      setState(() {
+        _activeQuery = '';
+        _results = [];
+        _totalResults = 0;
+        _hasNext = false;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+
+    setState(() {});
+    if (trimmed.length < 2) return;
+
+    _debounce = Timer(const Duration(milliseconds: 280), () {
+      if (!mounted) return;
+      _runSearch(
+        trimmed,
+        recordHistory: false,
+        updateTextField: false,
+        keepExistingWhileLoading: true,
+      );
+    });
+  }
+
   Future<void> _runSearch(
     String rawQuery, {
     bool recordHistory = true,
     bool fromPhoto = false,
+    bool updateTextField = true,
+    bool keepExistingWhileLoading = false,
   }) async {
+    _debounce?.cancel();
     final q = rawQuery.replaceAll('%', '').trim();
     if (q.isEmpty) {
       _resetToCleanState();
@@ -106,13 +143,18 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     final reqId = ++_requestId;
-    _searchCtrl.text = q;
+    if (updateTextField) {
+      _searchCtrl.text = q;
+      _searchCtrl.selection = TextSelection.collapsed(offset: q.length);
+    }
 
     setState(() {
       _activeQuery = q;
       _page = 1;
-      _results = [];
-      _totalResults = 0;
+      if (!keepExistingWhileLoading) {
+        _results = [];
+        _totalResults = 0;
+      }
       _hasNext = false;
       _loading = true;
       _error = null;
@@ -297,6 +339,9 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _openDetails(Drug drug) {
+    if (_activeQuery.isNotEmpty) {
+      widget.storage.addSearchHistory(_activeQuery);
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -398,12 +443,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 controller: _searchCtrl,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (v) => _runSearch(v, recordHistory: true),
-                onChanged: (v) {
-                  setState(() {});
-                  if (v.trim().isEmpty && _activeQuery.isNotEmpty) {
-                    _resetToCleanState();
-                  }
-                },
+                onChanged: _onQueryChanged,
                 style: TextStyle(fontSize: 15.5, color: textPrimary, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
                   hintText: 'ابحث عن دواء...',
@@ -430,6 +470,13 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ),
+
+          // Subtle live-search progress indicator while typing
+          if (_loading && _results.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: LinearProgressIndicator(minHeight: 2.5),
+            ),
 
           // OCR Scan Result Banner
           if (_scanning || _scannedImagePath != null)
