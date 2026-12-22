@@ -25,11 +25,13 @@ class OcrTextBox {
 class OcrResult {
   final String text;
   final int boxCount;
+  final int rotationDeg;
   final List<OcrTextBox> boxes;
 
   const OcrResult({
     required this.text,
     required this.boxCount,
+    this.rotationDeg = 0,
     required this.boxes,
   });
 }
@@ -254,6 +256,7 @@ class OcrService {
 
     final text = (raw['text'] ?? '').toString().trim();
     final boxCount = (raw['boxCount'] as num?)?.toInt() ?? 0;
+    final rotationDeg = (raw['rotationDeg'] as num?)?.toInt() ?? 0;
     final rawBoxes = (raw['boxes'] as List?) ?? const [];
     final boxes = <OcrTextBox>[];
     for (final item in rawBoxes) {
@@ -271,6 +274,11 @@ class OcrService {
       }
     }
 
-    return OcrResult(text: text, boxCount: boxCount, boxes: boxes);
+    return OcrResult(
+      text: text,
+      boxCount: boxCount,
+      rotationDeg: rotationDeg,
+      boxes: boxes,
+    );
   }
 }

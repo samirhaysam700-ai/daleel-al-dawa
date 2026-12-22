@@ -304,7 +304,10 @@ class _SearchScreenState extends State<SearchScreen> {
       );
 
       if (!mounted) return;
-      final candidates = DrugApiService.extractMedicineCandidates(ocr.text);
+      final candidates = DrugApiService.extractMedicineCandidates(
+        ocr.text,
+        boxes: ocr.boxes,
+      );
       if (candidates.isEmpty) {
         setState(() {
           _scanning = false;
@@ -314,7 +317,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       String bestQuery = candidates.first;
-      for (final cand in candidates.take(4)) {
+      for (final cand in candidates.take(5)) {
         try {
           final check = await _api.searchDrugs(cand, page: 1, limit: 1);
           if (check.results.isNotEmpty) {
@@ -325,10 +328,13 @@ class _SearchScreenState extends State<SearchScreen> {
       }
 
       if (!mounted) return;
+      final rotNote = ocr.rotationDeg != 0
+          ? ' (تم تعديل اتجاه الصورة ${ocr.rotationDeg}° تلقائياً)'
+          : '';
       setState(() {
         _scanning = false;
         _ocrCandidates = candidates;
-        _scanStatus = 'تم استخراج النص من الصورة — اضغط أي كلمة للبحث بها:';
+        _scanStatus = 'تم استخراج النص من الصورة$rotNote — اضغط أي جملة للبحث بها:';
       });
       await _runSearch(bestQuery, recordHistory: true, fromPhoto: true);
     } catch (e) {

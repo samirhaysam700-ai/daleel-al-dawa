@@ -403,7 +403,8 @@ object ImageOcrHelper {
         box: DetBox,
         recSession: OrtSession,
         dict: Array<String>,
-        applyBidi: Boolean
+        applyBidi: Boolean,
+        rotateCrop180: Boolean = false
     ): Pair<String, Float> {
         if (bitmap.width < 2 || bitmap.height < 2) return "" to 0f
         val x0 = box.pxLeft.toInt().coerceIn(0, max(0, bitmap.width - 2))
@@ -412,6 +413,14 @@ object ImageOcrHelper {
         val ch = (box.pxBottom - box.pxTop).roundToInt().coerceIn(2, bitmap.height - y0)
 
         var crop = Bitmap.createBitmap(bitmap, x0, y0, cw, ch)
+        if (rotateCrop180) {
+            val m = Matrix().apply { postRotate(180f) }
+            val flipped = Bitmap.createBitmap(crop, 0, 0, crop.width, crop.height, m, true)
+            if (flipped != crop) {
+                if (crop != bitmap) crop.recycle()
+                crop = flipped
+            }
+        }
         if (abs(box.angleDeg) >= 2.5f && cw > ch * 1.8f) {
             val m = Matrix().apply { postRotate(-box.angleDeg) }
             val rotated = Bitmap.createBitmap(crop, 0, 0, crop.width, crop.height, m, true)
@@ -640,15 +649,18 @@ object ImageOcrHelper {
             val cy = item.box.y + item.box.h * 0.5f
             var placed = false
             for (row in rows) {
+                val avgCy = row.map { it.box.y + it.box.h * 0.5f }.average().toFloat()
+                val avgH = row.map { it.box.h }.average().toFloat()
                 val ref = row[0]
                 val refTop = ref.box.y
                 val refBot = ref.box.y + ref.box.h
                 val itemTop = item.box.y
                 val itemBot = item.box.y + item.box.h
                 val overlap = min(refBot, itemBot) - max(refTop, itemTop)
-                val minH = max(0.004f, min(ref.box.h, item.box.h))
-                val refCy = ref.box.y + ref.box.h * 0.5f
-                if (overlap > minH * 0.42f || abs(cy - refCy) < minH * 0.45f) {
+                val minH = max(0.004f, min(avgH, item.box.h))
+                val maxH = max(avgH, item.box.h)
+                val sameScale = (maxH / minH) < 2.25f
+                if (sameScale && (overlap > minH * 0.28f || abs(cy - avgCy) < avgH * 0.55f)) {
                     row.add(item)
                     placed = true
                     break
@@ -676,7 +688,156 @@ object ImageOcrHelper {
         return sb.toString().trim() to ordered
     }
 
-    /** Full single-image OCR returning `{text, boxCount, imageWidth, imageHeight, boxes: [...]}`. */
+    private fun flipBox180(box: DetBox, srcW: Float, srcH: Float): DetBox {
+        val nx = (1f - box.x - box.w).coerceIn(0f, 1f)
+        val ny = (1f - box.y - box.h).coerceIn(0f, 1f)
+        val nl = (srcW - box.pxRight).coerceIn(0f, srcW)
+        val nt = (srcH - box.pxBottom).coerceIn(0f, srcH)
+        val nr = (srcW - box.pxLeft).coerceIn(nl, srcW)
+        val nb = (srcH - box.pxTop).coerceIn(nt, srcH)
+        return box.copy(
+            x = nx,
+            y = ny,
+            pxLeft = nl,
+            pxTop = nt,
+            pxRight = nr,
+            pxBottom = nb
+        )
+    }
+
+    private fun rotateBitmapDegrees(src: Bitmap, degrees: Float): Bitmap {
+        val m = Matrix().apply { postRotate(degrees) }
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    }
+
+    /**
+     * Scores how readable an OCR pass is so we can automatically choose the upright
+     * orientation among 0°, 180°, 90°, and 270° (even when the box photo is upside-down!).
+     */
+    private fun scoreOcrPass(lines: List<RecLine>): Double {
+        if (lines.isEmpty()) return 0.0
+        var total = 0.0
+        for (line in lines) {
+            val txt = line.text.trim()
+            if (txt.isEmpty()) continue
+            var letters = 0
+            var digits = 0
+            var junk = 0
+            var runLen = 0
+            var validWords = 0
+            for (ch in txt) {
+                val code = ch.code
+                val isLetter = (ch in 'a'..'z') || (ch in 'A'..'Z') ||
+                    (code in 0x0621..0x064A) || (code in 0x0671..0x06D3)
+                val isDigit = (ch in '0'..'9') || (code in 0x0660..0x0669)
+                if (isLetter) {
+                    letters++
+                    runLen++
+                } else {
+                    if (runLen >= 3) validWords++
+                    runLen = 0
+                    if (isDigit) {
+                        digits++
+                    } else if (ch != ' ' && ch != '-' && ch != '%' && ch != '.' && ch != '/' && ch != '+') {
+                        junk++
+                    }
+                }
+            }
+            if (runLen >= 3) validWords++
+
+            val conf = line.confidence.toDouble().coerceIn(0.0, 1.0)
+            if (letters == 0 && digits == 0) continue
+
+            val baseChars = (letters * 1.15 + digits * 0.35 + validWords * 3.0 - junk * 2.2)
+                .coerceAtLeast(0.1)
+            val confWeight = when {
+                conf >= 0.88 -> conf * conf * 1.40
+                conf >= 0.75 -> conf * conf * 1.05
+                else -> conf * conf * 0.45
+            }
+            val sizeBonus = 1.0 + (line.box.h.toDouble().coerceIn(0.0, 0.25) * 9.0)
+            total += baseChars * confWeight * sizeBonus
+        }
+        return total
+    }
+
+    private data class OrientationPass(
+        val lines: List<RecLine>,
+        val score: Double,
+        val meanConf: Float,
+        val rotationDeg: Int,
+        val imgW: Int,
+        val imgH: Int,
+        val verticalBoxRatio: Float
+    )
+
+    private fun runPair0And180(
+        bmp: Bitmap,
+        baseDeg: Int,
+        detModelPath: String,
+        recSess: OrtSession,
+        dict: Array<String>,
+        applyBidi: Boolean
+    ): OrientationPass {
+        val detBoxes = detectTextBoxes(bmp, detModelPath)
+        val verticalCount = detBoxes.count { (it.pxBottom - it.pxTop) > (it.pxRight - it.pxLeft) * 1.25f }
+        val verticalRatio = if (detBoxes.isNotEmpty()) verticalCount.toFloat() / detBoxes.size else 0f
+
+        val linesNormal = ArrayList<RecLine>(detBoxes.size)
+        val linesFlipped = ArrayList<RecLine>(detBoxes.size)
+        val wF = bmp.width.toFloat()
+        val hF = bmp.height.toFloat()
+
+        for (box in detBoxes) {
+            val (txt0, conf0) = recognizeBox(bmp, box, recSess, dict, applyBidi, rotateCrop180 = false)
+            if (txt0.isNotEmpty() && conf0 >= 0.20f) {
+                linesNormal.add(RecLine(box, txt0, conf0))
+            }
+            val (txt180, conf180) = recognizeBox(bmp, box, recSess, dict, applyBidi, rotateCrop180 = true)
+            if (txt180.isNotEmpty() && conf180 >= 0.20f) {
+                linesFlipped.add(RecLine(flipBox180(box, wF, hF), txt180, conf180))
+            }
+        }
+
+        // Single-line banner fallback if DBNet missed everything
+        if (linesNormal.isEmpty() && linesFlipped.isEmpty() && bmp.width > bmp.height * 1.4f) {
+            val fullBox = DetBox(
+                x = 0f, y = 0f, w = 1f, h = 1f,
+                pxLeft = 0f, pxTop = 0f,
+                pxRight = wF, pxBottom = hF,
+                angleDeg = 0f, score = 1f
+            )
+            val (t0, c0) = recognizeBox(bmp, fullBox, recSess, dict, applyBidi, rotateCrop180 = false)
+            if (t0.isNotEmpty() && c0 >= 0.25f) linesNormal.add(RecLine(fullBox, t0, c0))
+            val (t1, c1) = recognizeBox(bmp, fullBox, recSess, dict, applyBidi, rotateCrop180 = true)
+            if (t1.isNotEmpty() && c1 >= 0.25f) linesFlipped.add(RecLine(fullBox, t1, c1))
+        }
+
+        val score0 = scoreOcrPass(linesNormal)
+        val score180 = scoreOcrPass(linesFlipped)
+        val pickFlipped = score180 > score0 * 1.06
+
+        val chosenLines = if (pickFlipped) linesFlipped else linesNormal
+        val chosenScore = if (pickFlipped) score180 else score0
+        val meanConf = if (chosenLines.isNotEmpty()) {
+            chosenLines.map { it.confidence }.average().toFloat()
+        } else {
+            0f
+        }
+        val finalDeg = (baseDeg + (if (pickFlipped) 180 else 0)) % 360
+
+        return OrientationPass(
+            lines = chosenLines,
+            score = chosenScore,
+            meanConf = meanConf,
+            rotationDeg = finalDeg,
+            imgW = bmp.width,
+            imgH = bmp.height,
+            verticalBoxRatio = verticalRatio
+        )
+    }
+
+    /** Full single-image OCR with automatic 0°/180°/90°/270° orientation correction! */
     fun recognizeImageText(
         context: Context,
         imagePath: String,
@@ -687,40 +848,34 @@ object ImageOcrHelper {
         onError: (String) -> Unit
     ) {
         Thread {
-            var bmp: Bitmap? = null
+            var bmp0: Bitmap? = null
+            var bmp90: Bitmap? = null
             try {
                 if (!File(detModelPath).exists() || !File(recModelPath).exists()) {
                     onError("OCR AI models not downloaded yet")
                     return@Thread
                 }
-                bmp = decodeUprightBitmap(imagePath, 1600)
+                bmp0 = decodeUprightBitmap(imagePath, 1600)
                 val dict = getDict(context)
-                val detBoxes = detectTextBoxes(bmp, detModelPath)
                 val recSess = getOrCreateSession(recModelPath, isDet = false)
 
-                val recLines = ArrayList<RecLine>(detBoxes.size)
-                for (box in detBoxes) {
-                    val (txt, conf) = recognizeBox(bmp, box, recSess, dict, applyBidi)
-                    if (txt.isNotEmpty() && conf >= 0.20f) {
-                        recLines.add(RecLine(box, txt, conf))
+                // 1. Test 0° and 180° (upside-down) using a single DBNet detection pass!
+                var bestPass = runPair0And180(bmp0, 0, detModelPath, recSess, dict, applyBidi)
+
+                // 2. If image might be sideways (90° or 270°), also test rotated 90°/270°
+                val mightBeSideways = bestPass.lines.isEmpty() ||
+                    bestPass.meanConf < 0.80f ||
+                    bestPass.score < 12.0 ||
+                    bestPass.verticalBoxRatio >= 0.40f
+                if (mightBeSideways) {
+                    bmp90 = rotateBitmapDegrees(bmp0, 90f)
+                    val pass90 = runPair0And180(bmp90, 90, detModelPath, recSess, dict, applyBidi)
+                    if (pass90.score > bestPass.score * 1.08) {
+                        bestPass = pass90
                     }
                 }
 
-                // Fallback: if DBNet found zero boxes on an extreme single-line banner crop, run rec on full image
-                if (recLines.isEmpty() && bmp.width > bmp.height * 1.4f) {
-                    val fullBox = DetBox(
-                        x = 0f, y = 0f, w = 1f, h = 1f,
-                        pxLeft = 0f, pxTop = 0f,
-                        pxRight = bmp.width.toFloat(), pxBottom = bmp.height.toFloat(),
-                        angleDeg = 0f, score = 1f
-                    )
-                    val (txt, conf) = recognizeBox(bmp, fullBox, recSess, dict, applyBidi)
-                    if (txt.isNotEmpty() && conf >= 0.25f) {
-                        recLines.add(RecLine(fullBox, txt, conf))
-                    }
-                }
-
-                val (fullText, orderedLines) = assembleReadingOrder(recLines)
+                val (fullText, orderedLines) = assembleReadingOrder(bestPass.lines)
                 val boxMaps = orderedLines.map { line ->
                     hashMapOf<String, Any>(
                         "x" to line.box.x.toDouble(),
@@ -736,15 +891,17 @@ object ImageOcrHelper {
                     hashMapOf(
                         "text" to fullText,
                         "boxCount" to orderedLines.size,
-                        "imageWidth" to bmp.width,
-                        "imageHeight" to bmp.height,
+                        "imageWidth" to bestPass.imgW,
+                        "imageHeight" to bestPass.imgH,
+                        "rotationDeg" to bestPass.rotationDeg,
                         "boxes" to boxMaps
                     )
                 )
             } catch (e: Throwable) {
                 onError(e.message ?: "OCR failed")
             } finally {
-                try { bmp?.recycle() } catch (_: Exception) {}
+                try { bmp0?.recycle() } catch (_: Exception) {}
+                try { bmp90?.recycle() } catch (_: Exception) {}
             }
         }.start()
     }

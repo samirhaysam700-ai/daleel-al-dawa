@@ -160,19 +160,24 @@ class _DosesScreenState extends State<DosesScreen> with WidgetsBindingObserver {
         ? (_stats.takenToday / _stats.totalToday).clamp(0.0, 1.0)
         : 0.0;
     final activeDoses = _todayDoses.where((d) => d.isActive).toList();
+    final showingEmptyCta = !_loading &&
+        ((_subTab == 0 && _todayDoses.isEmpty) ||
+            (_subTab == 1 && _medications.isEmpty));
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openAddOrEdit(),
-        backgroundColor: AppPalette.primary,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: const Icon(Icons.add_alarm_rounded),
-        label: const Text(
-          'إضافة علاج للجرعات',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      floatingActionButton: showingEmptyCta
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _openAddOrEdit(),
+              backgroundColor: AppPalette.primary,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              icon: const Icon(Icons.add_alarm_rounded),
+              label: const Text(
+                'إضافة علاج للجرعات',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
       body: RefreshIndicator(
         color: AppPalette.primary,
         onRefresh: () => _loadAll(silent: true),
