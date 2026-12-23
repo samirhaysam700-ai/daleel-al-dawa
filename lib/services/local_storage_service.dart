@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/drug.dart';
+import 'drug_api_service.dart';
 
 class LocalStorageService extends ChangeNotifier {
   static const String _favoritesKey = 'daleel_favorites_v1';
@@ -120,6 +121,93 @@ class LocalStorageService extends ChangeNotifier {
     _history.clear();
     notifyListeners();
     await _persistHistory();
+  }
+
+  /// Updates any locally cached copy of [fresh] inside Favorites and Search
+  /// History so stale prices never linger after prices update on the server.
+  Future<void> refreshCachedDrug(Drug fresh) async {
+    bool favChanged = false;
+    bool histChanged = false;
+
+    for (int i = 0; i < _favorites.length; i++) {
+      if (_favorites[i].id == fresh.id && _favorites[i].price != fresh.price) {
+        _favorites[i] = fresh;
+        favChanged = true;
+      }
+    }
+
+    for (int i = 0; i < _history.length; i++) {
+      final item = _history[i];
+      if (item.drug != null &&
+          item.drug!.id == fresh.id &&
+          item.drug!.price != fresh.price) {
+        _history[i] = SearchHistoryItem(
+          query: item.query,
+          timestamp: item.timestamp,
+          fromPhoto: item.fromPhoto,
+          drug: fresh,
+        );
+        histChanged = true;
+      }
+    }
+
+    if (favChanged || histChanged) {
+      notifyListeners();
+      if (favChanged) await _persistFavorites();
+      if (histChanged) await _persistHistory();
+    }
+  }
+
+  /// Silently refreshes the latest live prices from the API for recent history
+  /// and favorite items so saved cards always show the most recent prices.
+  Future<void> refreshSavedPricesOnline(DrugApiService api) async {
+    final idsToRefresh = <int>{};
+    for (final item in _history.take(8)) {
+      if (item.drug != null && item.drug!.id > 0) {
+        idsToRefresh.add(item.drug!.id);
+      }
+    }
+    for (final fav in _favorites.take(8)) {
+      if (fav.id > 0) idsToRefresh.add(fav.id);
+    }
+    if (idsToRefresh.isEmpty) return;
+
+    bool favChanged = false;
+    bool histChanged = false;
+
+    for (final id in idsToRefresh) {
+      try {
+        final fresh = await api.getDrugById(id);
+        if (fresh == null) continue;
+        for (int i = 0; i < _favorites.length; i++) {
+          if (_favorites[i].id == fresh.id &&
+              _favorites[i].price != fresh.price) {
+            _favorites[i] = fresh;
+            favChanged = true;
+          }
+        }
+        for (int i = 0; i < _history.length; i++) {
+          final item = _history[i];
+          if (item.drug != null &&
+              item.drug!.id == fresh.id &&
+              item.drug!.price != fresh.price) {
+            _history[i] = SearchHistoryItem(
+              query: item.query,
+              timestamp: item.timestamp,
+              fromPhoto: item.fromPhoto,
+              drug: fresh,
+            );
+            histChanged = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (favChanged || histChanged) {
+      notifyListeners();
+      if (favChanged) await _persistFavorites();
+      if (histChanged) await _persistHistory();
+    }
   }
 
   Future<void> _persistFavorites() async {

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/clinical_monographs.dart';
 import '../models/drug.dart';
+import '../services/drug_api_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/smart_dosage_engine.dart';
 import '../theme/app_theme.dart';
@@ -29,16 +30,43 @@ class DrugDetailScreen extends StatefulWidget {
 }
 
 class _DrugDetailScreenState extends State<DrugDetailScreen> {
+  final DrugApiService _api = DrugApiService();
+  late Drug _drug;
   late final DrugMedicalInfo _medicalInfo;
+  bool _refreshingPrice = false;
+  bool _priceVerifiedLive = false;
 
   @override
   void initState() {
     super.initState();
-    _medicalInfo = ClinicalMonographs.resolve(widget.drug);
+    _drug = widget.drug;
+    _medicalInfo = ClinicalMonographs.resolve(_drug);
+    _refreshLivePrice();
+  }
+
+  Future<void> _refreshLivePrice() async {
+    if (_drug.id <= 0) return;
+    setState(() => _refreshingPrice = true);
+    try {
+      final fresh = await _api.getDrugById(_drug.id);
+      if (!mounted) return;
+      if (fresh != null) {
+        setState(() {
+          _drug = fresh;
+          _priceVerifiedLive = true;
+          _refreshingPrice = false;
+        });
+        await widget.storage.refreshCachedDrug(fresh);
+      } else {
+        setState(() => _refreshingPrice = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _refreshingPrice = false);
+    }
   }
 
   String _buildShareText() {
-    final d = widget.drug;
+    final d = _drug;
     final buf = StringBuffer()
       ..writeln('💊 ${d.displayName}');
     if (d.name.isNotEmpty && d.name != d.displayName) {
@@ -55,7 +83,7 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
   }
 
   void _shareDrug() {
-    Share.share(_buildShareText(), subject: widget.drug.displayName);
+    Share.share(_buildShareText(), subject: _drug.displayName);
   }
 
   void _copyDrugSummary() {
@@ -86,7 +114,7 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
               SizedBox(
                 height: 280,
                 child: CachedNetworkImage(
-                  imageUrl: widget.drug.imageUrl,
+                  imageUrl: _drug.imageUrl,
                   fit: BoxFit.contain,
                   errorWidget: (_, __, ___) =>
                       const Icon(Icons.medication_rounded, size: 72, color: Color(0xFF94A3B8)),
@@ -104,7 +132,7 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AlternativesScreen(
-          sourceDrug: widget.drug,
+          sourceDrug: _drug,
           storage: widget.storage,
           onSearchAlternatives: widget.onSearchAlternatives,
         ),
@@ -114,7 +142,7 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final drug = widget.drug;
+    final drug = _drug;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
     final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
@@ -259,10 +287,11 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                             ),
                             const SizedBox(height: 16),
 
-                            // Single Current Price Pill ONLY (NO old price!)
+                            // Single Latest Current Price Pill ONLY (NO old price!) + Live Refresh Status
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -293,6 +322,25 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                                           ),
                                         ),
                                       ),
+                                      const SizedBox(width: 6),
+                                      if (_refreshingPrice)
+                                        const SizedBox(
+                                          width: 12,
+                                          height: 12,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.8,
+                                            color: Colors.white70,
+                                          ),
+                                        )
+                                      else if (_priceVerifiedLive)
+                                        const Tooltip(
+                                          message: 'آخر سعر محدّث أونلاين',
+                                          child: Icon(
+                                            Icons.verified_rounded,
+                                            color: Color(0xFFA7F3D0),
+                                            size: 15,
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),

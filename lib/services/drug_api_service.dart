@@ -107,7 +107,8 @@ class DrugApiService {
 
     final resp = await http.get(uri, headers: {
       'Accept': 'application/json',
-      'User-Agent': 'DaleelAlDawa/2.0',
+      'Cache-Control': 'no-cache',
+      'User-Agent': 'DaleelAlDawa/2.4',
     }).timeout(const Duration(seconds: 18));
 
     if (resp.statusCode != 200) {
@@ -420,6 +421,30 @@ class DrugApiService {
       hasNext: resp.hasNext && alts.isNotEmpty,
       usedFallback: true,
     );
+  }
+
+  /// Fetches the latest live drug record & price directly from the API by ID
+  /// so cached history/favorites entries never stay stuck on outdated prices.
+  Future<Drug?> getDrugById(int id) async {
+    if (id <= 0) return null;
+    final uri = Uri.parse('$_baseUrl/v1/drugs/$id');
+    final resp = await http.get(uri, headers: {
+      'Accept': 'application/json',
+      'Cache-Control': 'no-cache',
+      'User-Agent': 'DaleelAlDawa/2.4',
+    }).timeout(const Duration(seconds: 15));
+
+    if (resp.statusCode != 200) return null;
+    final map = jsonDecode(utf8.decode(resp.bodyBytes));
+    if (map is Map<String, dynamic>) {
+      if (map['drug'] is Map<String, dynamic>) {
+        return Drug.fromJson(map['drug'] as Map<String, dynamic>);
+      }
+      if (map.containsKey('id') || map.containsKey('name')) {
+        return Drug.fromJson(map);
+      }
+    }
+    return null;
   }
 
   Future<Drug?> lookupByBarcode(String barcode) async {

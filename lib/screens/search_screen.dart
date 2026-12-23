@@ -10,7 +10,6 @@ import '../services/local_storage_service.dart';
 import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/drug_card.dart';
-import 'alternatives_screen.dart';
 import 'drug_detail_screen.dart';
 import 'favorites_screen.dart';
 
@@ -46,13 +45,6 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _error;
   int _requestId = 0;
 
-  // Alternatives search mode state (prominent toggle at the top!)
-  bool _alternativesMode = false;
-  Drug? _altSourceDrug;
-  List<Drug> _altSourceMatches = [];
-  String _altActiveLabel = '';
-  String _altQueryUsed = '';
-
   // Photo OCR state (PP-OCRv5 ONNX — same engine as Warda Editor)
   bool _scanning = false;
   String _scanStatus = '';
@@ -66,6 +58,10 @@ class _SearchScreenState extends State<SearchScreen> {
     _scrollCtrl.addListener(_onScroll);
     widget.externalQuery.addListener(_handleExternalQuery);
     // Intentionally starts clean & blank (no default search on startup)
+    // Silently refresh latest live prices for any saved history/favorite drugs
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted) widget.storage.refreshSavedPricesOnline(_api);
+    });
   }
 
   @override
@@ -106,71 +102,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _error = null;
       _scannedImagePath = null;
       _ocrCandidates = [];
-      _altSourceDrug = null;
-      _altSourceMatches = [];
-      _altActiveLabel = '';
-      _altQueryUsed = '';
     });
-  }
-
-  void _setAlternativesMode(bool enabled) {
-    if (_alternativesMode == enabled) return;
-    setState(() {
-      _alternativesMode = enabled;
-      _altSourceDrug = null;
-      _altSourceMatches = [];
-      _altActiveLabel = '';
-      _altQueryUsed = '';
-    });
-    final currentText = _searchCtrl.text.trim();
-    if (currentText.length >= 2) {
-      _runSearch(currentText, recordHistory: false, updateTextField: false);
-    } else if (!enabled && _activeQuery.isEmpty) {
-      _resetToCleanState();
-    }
-  }
-
-  void _openAlternativesForDrug(Drug drug) {
-    widget.storage.addSearchHistory(drug.displayName, drug: drug);
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => AlternativesScreen(
-          sourceDrug: drug,
-          storage: widget.storage,
-          onSearchAlternatives: (active) => _runSearch(active, recordHistory: true),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _selectAltSourceDrug(Drug drug) async {
-    final reqId = ++_requestId;
-    setState(() {
-      _altSourceDrug = drug;
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final altRes = await _api.searchAlternatives(drug, page: 1, limit: 30);
-      if (!mounted || reqId != _requestId) return;
-      final sorted = List<Drug>.from(altRes.alternatives)
-        ..sort((a, b) => (a.priceValue ?? 999999).compareTo(b.priceValue ?? 999999));
-      setState(() {
-        _results = sorted;
-        _totalResults = altRes.totalResults;
-        _hasNext = altRes.hasNext;
-        _page = altRes.hasNext ? 2 : 1;
-        _altActiveLabel = altRes.activeLabel;
-        _altQueryUsed = altRes.searchQueryUsed;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted || reqId != _requestId) return;
-      setState(() {
-        _error = e.toString().replaceFirst('Exception: ', '');
-        _loading = false;
-      });
-    }
   }
 
   void _onQueryChanged(String value) {
@@ -236,47 +168,6 @@ class _SearchScreenState extends State<SearchScreen> {
     });
 
     try {
-      if (_alternativesMode) {
-        final matchResp = await _api.searchDrugs(q, page: 1, limit: 12);
-        if (!mounted || reqId != _requestId) return;
-        if (matchResp.results.isEmpty) {
-          setState(() {
-            _altSourceDrug = null;
-            _altSourceMatches = [];
-            _altActiveLabel = '';
-            _altQueryUsed = '';
-            _results = [];
-            _totalResults = 0;
-            _hasNext = false;
-            _loading = false;
-          });
-          return;
-        }
-        final source = matchResp.results.firstWhere(
-          (d) => d.active.isNotEmpty,
-          orElse: () => matchResp.results.first,
-        );
-        if (recordHistory) {
-          widget.storage.addSearchHistory(q, fromPhoto: fromPhoto, drug: source);
-        }
-        final altRes = await _api.searchAlternatives(source, page: 1, limit: 30);
-        if (!mounted || reqId != _requestId) return;
-        final sorted = List<Drug>.from(altRes.alternatives)
-          ..sort((a, b) => (a.priceValue ?? 999999).compareTo(b.priceValue ?? 999999));
-        setState(() {
-          _altSourceDrug = source;
-          _altSourceMatches = matchResp.results.take(6).toList();
-          _altActiveLabel = altRes.activeLabel;
-          _altQueryUsed = altRes.searchQueryUsed;
-          _results = sorted;
-          _totalResults = altRes.totalResults;
-          _hasNext = altRes.hasNext;
-          _page = altRes.hasNext ? 2 : 1;
-          _loading = false;
-        });
-        return;
-      }
-
       final resp = await _api.searchDrugs(q, page: 1, limit: 20);
       if (!mounted || reqId != _requestId) return;
       if (recordHistory) {
@@ -287,10 +178,6 @@ class _SearchScreenState extends State<SearchScreen> {
         );
       }
       setState(() {
-        _altSourceDrug = null;
-        _altSourceMatches = [];
-        _altActiveLabel = '';
-        _altQueryUsed = '';
         _results = resp.results;
         _totalResults = resp.totalResults;
         _hasNext = resp.hasNext;
@@ -310,27 +197,6 @@ class _SearchScreenState extends State<SearchScreen> {
     final reqId = _requestId;
     setState(() => _loading = true);
     try {
-      if (_alternativesMode && _altSourceDrug != null && _altQueryUsed.isNotEmpty) {
-        final altRes = await _api.searchAlternatives(
-          _altSourceDrug!,
-          page: _page,
-          limit: 30,
-          overrideQuery: _altQueryUsed,
-        );
-        if (!mounted || reqId != _requestId) return;
-        final existingIds = _results.map((d) => d.id).toSet();
-        final fresh =
-            altRes.alternatives.where((d) => !existingIds.contains(d.id)).toList();
-        setState(() {
-          _results.addAll(fresh);
-          _totalResults = altRes.totalResults;
-          _hasNext = altRes.hasNext && fresh.isNotEmpty;
-          if (_hasNext) _page += 1;
-          _loading = false;
-        });
-        return;
-      }
-
       final resp = await _api.searchDrugs(_activeQuery, page: _page, limit: 20);
       if (!mounted || reqId != _requestId) return;
       final existingIds = _results.map((d) => d.id).toSet();
@@ -631,17 +497,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
           // Original Spacious Rounded-Rectangle Search Bar
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Container(
               decoration: BoxDecoration(
                 color: inputBg,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _alternativesMode
-                      ? const Color(0xFF10B981)
-                      : border,
-                  width: _alternativesMode ? 1.8 : 1.2,
-                ),
+                border: Border.all(color: border, width: 1.2),
               ),
               child: TextField(
                 controller: _searchCtrl,
@@ -650,24 +511,14 @@ class _SearchScreenState extends State<SearchScreen> {
                 onChanged: _onQueryChanged,
                 style: TextStyle(fontSize: 15.5, color: textPrimary, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
-                  hintText: _alternativesMode
-                      ? 'اكتب اسم الدواء للبحث عن بدائله...'
-                      : 'ابحث عن دواء...',
-                  hintStyle: TextStyle(fontSize: 14.5, color: textMuted),
+                  hintText: 'ابحث عن دواء...',
+                  hintStyle: TextStyle(fontSize: 15, color: textMuted),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   filled: false,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  prefixIcon: Icon(
-                    _alternativesMode
-                        ? Icons.compare_arrows_rounded
-                        : Icons.search_rounded,
-                    color: _alternativesMode
-                        ? const Color(0xFF10B981)
-                        : textPrimary,
-                    size: 23,
-                  ),
+                  prefixIcon: Icon(Icons.search_rounded, color: textPrimary, size: 23),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -677,12 +528,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           onPressed: _resetToCleanState,
                         ),
                       IconButton(
-                        icon: Icon(
-                          Icons.search_rounded,
-                          color: _alternativesMode
-                              ? const Color(0xFF10B981)
-                              : AppPalette.primaryBlue,
-                        ),
+                        icon: const Icon(Icons.search_rounded, color: AppPalette.primaryBlue),
                         tooltip: 'بحث',
                         onPressed: () => _runSearch(_searchCtrl.text, recordHistory: true),
                       ),
@@ -690,114 +536,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
               ),
-            ),
-          ),
-
-          // Prominent Top Action Bar: Search Drug vs Search Alternatives (clearly visible!)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Material(
-                    color: !_alternativesMode
-                        ? AppPalette.primaryBlue
-                        : surface,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _setAlternativesMode(false),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: !_alternativesMode
-                                ? AppPalette.primaryBlue
-                                : border,
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.medication_rounded,
-                              size: 19,
-                              color: !_alternativesMode
-                                  ? Colors.white
-                                  : AppPalette.primaryBlue,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'بحث عن دواء',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: !_alternativesMode
-                                    ? Colors.white
-                                    : textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Material(
-                    color: _alternativesMode
-                        ? const Color(0xFF10B981)
-                        : (isDark
-                            ? const Color(0xFF0E3A2F)
-                            : const Color(0xFFE6F9F1)),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _setAlternativesMode(true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFF10B981),
-                            width: _alternativesMode ? 1.6 : 1.3,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.compare_arrows_rounded,
-                              size: 20,
-                              color: _alternativesMode
-                                  ? Colors.white
-                                  : (isDark
-                                      ? const Color(0xFF34D399)
-                                      : const Color(0xFF047857)),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'البحث عن بدائل',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: _alternativesMode
-                                    ? Colors.white
-                                    : (isDark
-                                        ? const Color(0xFF6EE7B7)
-                                        : const Color(0xFF047857)),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
 
@@ -903,28 +641,18 @@ class _SearchScreenState extends State<SearchScreen> {
                               width: 78,
                               height: 78,
                               decoration: BoxDecoration(
-                                color: _alternativesMode
-                                    ? (isDark
-                                        ? const Color(0xFF0E3A2F)
-                                        : const Color(0xFFE6F9F1))
-                                    : camBg,
+                                color: camBg,
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(
-                                _alternativesMode
-                                    ? Icons.compare_arrows_rounded
-                                    : Icons.search_rounded,
+                              child: const Icon(
+                                Icons.search_rounded,
                                 size: 38,
-                                color: _alternativesMode
-                                    ? const Color(0xFF10B981)
-                                    : AppPalette.primaryBlue,
+                                color: AppPalette.primaryBlue,
                               ),
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              _alternativesMode
-                                  ? 'ابحث عن بدائل أي دواء'
-                                  : 'ابحث عن أي دواء مصري',
+                              'ابحث عن أي دواء مصري',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
@@ -933,9 +661,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              _alternativesMode
-                                  ? 'اكتب اسم الدواء (مثل دوليبران أو كونكور) لعرض جميع البدائل بنفس المادة الفعالة مرتّبة من الأرخص للأغلى'
-                                  : 'اكتب الاسم بالعربي أو الإنجليزي أو المادة الفعالة أو اضغط أيقونة الكاميرا للبحث بالصورة',
+                              'اكتب الاسم بالعربي أو الإنجليزي أو المادة الفعالة أو اضغط أيقونة الكاميرا للبحث بالصورة',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13.5,
@@ -957,28 +683,23 @@ class _SearchScreenState extends State<SearchScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            _alternativesMode
-                                ? 'اضغط أي دواء لعرض بدائله فورًا'
-                                : 'عمليات البحث الأخيرة',
+                            'عمليات البحث الأخيرة',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: _alternativesMode
-                                  ? const Color(0xFF10B981)
-                                  : textPrimary,
+                              color: textPrimary,
                             ),
                           ),
-                          if (!_alternativesMode)
-                            TextButton(
-                              onPressed: widget.storage.clearHistory,
-                              child: const Text(
-                                'مسح الكل',
-                                style: TextStyle(
-                                  color: AppPalette.danger,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                          TextButton(
+                            onPressed: widget.storage.clearHistory,
+                            child: const Text(
+                              'مسح الكل',
+                              style: TextStyle(
+                                color: AppPalette.danger,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -1002,9 +723,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             child: DrugCard(
                               drug: d,
                               isFavorite: widget.storage.isFavorite(d.id),
-                              onTap: () => _alternativesMode
-                                  ? _openAlternativesForDrug(d)
-                                  : _openDetails(d, fromPhoto: item.fromPhoto),
+                              onTap: () => _openDetails(d, fromPhoto: item.fromPhoto),
                               onToggleFavorite: () => widget.storage.toggleFavorite(d),
                             ),
                           );
@@ -1071,9 +790,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        _alternativesMode && _altSourceDrug != null
-                            ? 'لا توجد بدائل أخرى مسجلة لـ "${_altSourceDrug!.displayName}" حاليًا.'
-                            : 'لا توجد نتائج مطابقة لـ "$_activeQuery". جرّب كلمة أقصر أو الاسم الإنجليزي للدواء.',
+                        'لا توجد نتائج مطابقة لـ "$_activeQuery". جرّب كلمة أقصر أو الاسم الإنجليزي للدواء.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: textMuted, fontSize: 14.5),
                       ),
@@ -1081,155 +798,8 @@ class _SearchScreenState extends State<SearchScreen> {
                   );
                 }
 
-                final srcPrice = _alternativesMode ? _altSourceDrug?.priceValue : null;
-
                 return Column(
                   children: [
-                    if (_alternativesMode && _altSourceDrug != null)
-                      Container(
-                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF0E3A2F)
-                              : const Color(0xFFE6F9F1),
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.compare_arrows_rounded,
-                                  color: Color(0xFF10B981),
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    'بدائل: ${_altSourceDrug!.displayName}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                if (_altSourceDrug!.price.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Directionality(
-                                      textDirection: TextDirection.ltr,
-                                      child: Text(
-                                        'EGP ${_altSourceDrug!.price}',
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (_altActiveLabel.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(
-                                    'المادة الفعالة: ',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: textMuted,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Directionality(
-                                      textDirection: TextDirection.ltr,
-                                      child: Text(
-                                        _altActiveLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.right,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? const Color(0xFF6EE7B7)
-                                              : const Color(0xFF047857),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            if (_altSourceMatches.length > 1) ...[
-                              const SizedBox(height: 8),
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: _altSourceMatches.map((m) {
-                                    final selected = m.id == _altSourceDrug?.id;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(left: 6),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(14),
-                                        onTap: selected
-                                            ? null
-                                            : () => _selectAltSourceDrug(m),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: selected
-                                                ? const Color(0xFF10B981)
-                                                : surface,
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: selected
-                                                  ? const Color(0xFF10B981)
-                                                  : border,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            m.displayName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: selected
-                                                  ? Colors.white
-                                                  : textPrimary,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Row(
@@ -1237,9 +807,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              _alternativesMode
-                                  ? 'البدائل المتاحة (مرتّبة من الأرخص للأغلى)'
-                                  : 'نتائج البحث عن: "$_activeQuery"',
+                              'نتائج البحث عن: "$_activeQuery"',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 13, color: textMuted, fontWeight: FontWeight.w600),
@@ -1247,11 +815,9 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           Text(
                             '${_results.length} من $_totalResults',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
-                              color: _alternativesMode
-                                  ? const Color(0xFF10B981)
-                                  : AppPalette.primaryBlue,
+                              color: AppPalette.primaryBlue,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -1271,45 +837,11 @@ class _SearchScreenState extends State<SearchScreen> {
                             );
                           }
                           final drug = _results[index];
-                          final altPrice = drug.priceValue;
-                          final double? saved = (srcPrice != null &&
-                                  altPrice != null &&
-                                  altPrice > 0 &&
-                                  srcPrice - altPrice >= 0.5)
-                              ? (srcPrice - altPrice)
-                              : null;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (saved != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 10, bottom: 4),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppPalette.takenBg,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      'أوفر بـ ${saved == saved.roundToDouble() ? saved.toStringAsFixed(0) : saved.toStringAsFixed(2)} ج.م',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppPalette.takenFg,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              DrugCard(
-                                drug: drug,
-                                isFavorite: widget.storage.isFavorite(drug.id),
-                                onTap: () => _openDetails(drug),
-                                onToggleFavorite: () => widget.storage.toggleFavorite(drug),
-                              ),
-                            ],
+                          return DrugCard(
+                            drug: drug,
+                            isFavorite: widget.storage.isFavorite(drug.id),
+                            onTap: () => _openDetails(drug),
+                            onToggleFavorite: () => widget.storage.toggleFavorite(drug),
                           );
                         },
                       ),
