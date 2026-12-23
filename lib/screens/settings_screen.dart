@@ -28,13 +28,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const MethodChannel _platformChannel =
       MethodChannel('com.samirhaysam.daleelaldawa/updater');
   static const String _whatsappPhoneDisplay = '01069444711';
-  static const String _whatsappPhoneIntl = '201069444711';
+  static const String _whatsappPhoneIntl = '20106944711';
   static const Color _whatsappGreen = Color(0xFF25D366);
   static const Color _whatsappDark = Color(0xFF128C7E);
 
   bool _ocrReady = false;
   bool _downloadingOcr = false;
   double _ocrProgress = 0;
+  bool _sharingApk = false;
 
   @override
   void initState() {
@@ -79,7 +80,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _openWhatsApp(String message) async {
+  Future<void> _openWhatsApp() async {
+    const message =
+        'السلام عليكم، أتواصل معك من تطبيق دليل الدواء (استفسار / طلب تصميم وبرمجة تطبيق)';
     final encoded = Uri.encodeComponent(message);
     final url = 'https://wa.me/$_whatsappPhoneIntl?text=$encoded';
     try {
@@ -106,11 +109,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _shareApp() {
-    Share.share(
-      'حمّل تطبيق دليل الدواء — دليلك السريع للبحث في أكثر من 27,600 دواء مصري بالاسم والمادة الفعالة والصورة والباركود مع أحدث الأسعار والبدائل والنشرة الطبية ومنبّه الجرعات الذكي:\n\n${AppVersion.directDownloadLink}',
-      subject: 'تحميل تطبيق دليل الدواء',
-    );
+  /// Shares the actual installed APK file (with app description & link).
+  Future<void> _shareAppApk() async {
+    if (_sharingApk) return;
+    setState(() => _sharingApk = true);
+    try {
+      final fileName = 'daleel-al-dawa-${AppVersion.displayLabel}.apk';
+      final apkPath = await _platformChannel.invokeMethod<String>(
+        'prepareShareApk',
+        {'fileName': fileName},
+      );
+      final caption =
+          'تطبيق دليل الدواء (${AppVersion.displayLabel}) — البحث في الأدوية المصرية والبدائل ومنبّه الجرعات الذكي.\nرابط التحميل المباشر:\n${AppVersion.directDownloadLink}';
+      if (apkPath != null && apkPath.isNotEmpty) {
+        await Share.shareXFiles(
+          [
+            XFile(
+              apkPath,
+              mimeType: 'application/vnd.android.package-archive',
+              name: fileName,
+            ),
+          ],
+          text: caption,
+          subject: 'تطبيق دليل الدواء',
+        );
+      } else {
+        await Share.share(caption, subject: 'تطبيق دليل الدواء');
+      }
+    } catch (_) {
+      await Share.share(
+        'حمّل تطبيق دليل الدواء (${AppVersion.displayLabel}):\n${AppVersion.directDownloadLink}',
+        subject: 'تطبيق دليل الدواء',
+      );
+    } finally {
+      if (mounted) setState(() => _sharingApk = false);
+    }
   }
 
   void _showPrivacyPolicy() {
@@ -204,7 +237,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surface = isDark ? AppPalette.darkSurface : AppPalette.lightSurface;
-    final surfaceAlt = isDark ? AppPalette.darkSurfaceAlt : AppPalette.lightSurfaceAlt;
     final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
     final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
     final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
@@ -215,10 +247,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (context, _) {
           final up = widget.updater;
           final available = up.availableUpdate;
-          final currentMode = widget.themeService.mode;
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               // Clean Page Title
               Padding(
@@ -234,30 +265,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
 
-              // 1. Sleek App Identity Header Card
+              // 1. Compact App Identity Card with THE SINGLE Top Share APK Button
               Container(
-                padding: const EdgeInsets.all(15),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   gradient: AppPalette.heroGradient,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: AppPalette.primaryDark.withValues(alpha: 0.28),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      color: AppPalette.primaryDark.withValues(alpha: 0.25),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: 52,
+                      height: 52,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.35),
-                          width: 1.5,
+                          width: 1.4,
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -266,316 +297,153 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(width: 13),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'دليل الدواء',
-                            style: TextStyle(
-                              fontSize: 18.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
                           Row(
                             children: [
+                              const Text(
+                                'دليل الدواء',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 2.5,
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   AppVersion.displayLabel,
                                   style: const TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'الأدوية المصرية ومنبّه الجرعات',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                  ),
-                                ),
-                              ),
                             ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'الأدوية المصرية والبدائل ومنبّه الجرعات',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'مشاركة التطبيق',
-                      onPressed: _shareApp,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.share_rounded, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 2. Contact Us & Custom App Development (WhatsApp 01069444711)
-              _groupLabel('تواصل معنا وتطوير التطبيقات', textMuted),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: _whatsappGreen.withValues(alpha: isDark ? 0.45 : 0.55),
-                    width: 1.3,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [_whatsappGreen, _whatsappDark],
-                              begin: Alignment.topRight,
-                              end: Alignment.bottomLeft,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
+                    const SizedBox(width: 6),
+                    // Single Top Share Button -> shares the actual APK file!
+                    Material(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(13),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: _sharingApk ? null : _shareAppApk,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 9,
                           ),
-                          child: const Icon(
-                            Icons.chat_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'تواصل معنا عبر واتساب',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.phone_rounded,
-                                    size: 13.5,
-                                    color: _whatsappGreen,
+                          child: _sharingApk
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: Text(
-                                      _whatsappPhoneDisplay,
+                                )
+                              : const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.share_rounded,
+                                      size: 18,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'مشاركة',
                                       style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? const Color(0xFF6EE7B7)
-                                            : _whatsappDark,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                  ],
+                                ),
                         ),
-                        IconButton(
-                          tooltip: 'نسخ الرقم',
-                          onPressed: () {
-                            Clipboard.setData(
-                              const ClipboardData(text: _whatsappPhoneDisplay),
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تم نسخ رقم الواتساب $_whatsappPhoneDisplay'),
-                              ),
-                            );
-                          },
-                          icon: Icon(Icons.copy_rounded, size: 19, color: textMuted),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
                       ),
-                      decoration: BoxDecoration(
-                        color: _whatsappGreen.withValues(alpha: isDark ? 0.12 : 0.09),
-                        borderRadius: BorderRadius.circular(14),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 2. General & Preferences (Unified Clean iOS-style Grouped Card)
+              _groupLabel('عام والتفضيلات', textMuted),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  children: [
+                    // Simple, compact Dark Mode toggle switch!
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Padding(
-                            padding: EdgeInsets.only(top: 2),
-                            child: Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 18,
-                              color: _whatsappGreen,
-                            ),
+                          _iconBadge(
+                            isDark
+                                ? Icons.dark_mode_rounded
+                                : Icons.wb_sunny_rounded,
+                            isDark
+                                ? const Color(0xFF6366F1)
+                                : const Color(0xFFF59E0B),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'متاح طلب تصميم وبرمجة أي تطبيق بأي فكرة باحترافية عالية (أندرويد / آيفون / ويب) — تواصل معنا مباشرة لتحويل فكرتك إلى تطبيق حقيقي!',
+                              'الوضع الداكن',
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
                                 color: textPrimary,
-                                height: 1.5,
                               ),
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: isDark,
+                            activeColor: AppPalette.primaryBlue,
+                            onChanged: (dark) => widget.themeService.setMode(
+                              dark ? ThemeMode.dark : ThemeMode.light,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: FilledButton.icon(
-                            onPressed: () => _openWhatsApp(
-                              'السلام عليكم، أرغب في طلب تصميم وبرمجة تطبيق خاص (من تطبيق دليل الدواء)',
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _whatsappDark,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            icon: const Icon(Icons.design_services_rounded, size: 18),
-                            label: const Text(
-                              'اطلب تصميم تطبيقك',
-                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          flex: 2,
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openWhatsApp(
-                              'السلام عليكم، أتواصل معك بخصوص تطبيق دليل الدواء',
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: isDark
-                                  ? const Color(0xFF6EE7B7)
-                                  : _whatsappDark,
-                              side: BorderSide(
-                                color: _whatsappGreen.withValues(alpha: 0.7),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            icon: const Icon(Icons.send_rounded, size: 16),
-                            label: const Text(
-                              'رسالة سريعة',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 3. Appearance (Compact Clean Segmented Cards)
-              _groupLabel('المظهر', textMuted),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border),
-                ),
-                child: Row(
-                  children: [
-                    _themeOption(
-                      label: 'فاتح',
-                      icon: Icons.wb_sunny_outlined,
-                      selected: currentMode == ThemeMode.light,
-                      onTap: () => widget.themeService.setMode(ThemeMode.light),
-                      surfaceAlt: surfaceAlt,
-                      border: border,
-                      textPrimary: textPrimary,
-                      textMuted: textMuted,
-                    ),
-                    const SizedBox(width: 8),
-                    _themeOption(
-                      label: 'داكن',
-                      icon: Icons.dark_mode_rounded,
-                      selected: currentMode == ThemeMode.dark,
-                      onTap: () => widget.themeService.setMode(ThemeMode.dark),
-                      surfaceAlt: surfaceAlt,
-                      border: border,
-                      textPrimary: textPrimary,
-                      textMuted: textMuted,
-                    ),
-                    const SizedBox(width: 8),
-                    _themeOption(
-                      label: 'تلقائي',
-                      icon: Icons.brightness_auto_rounded,
-                      selected: currentMode == ThemeMode.system,
-                      onTap: () => widget.themeService.setMode(ThemeMode.system),
-                      surfaceAlt: surfaceAlt,
-                      border: border,
-                      textPrimary: textPrimary,
-                      textMuted: textMuted,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 4. Unified Grouped List: Alarms & Smart Photo Reader
-              _groupLabel('منبّه الجرعات وقراءة الصور', textMuted),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border),
-                ),
-                child: Column(
-                  children: [
+                    Divider(height: 1, color: border, indent: 62, endIndent: 14),
                     _settingsRow(
                       icon: Icons.shield_rounded,
                       iconBg: const Color(0xFF2196F3),
@@ -585,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       textMuted: textMuted,
                       onTap: () => PermissionsSheet.show(context),
                     ),
-                    Divider(height: 1, color: border, indent: 64, endIndent: 16),
+                    Divider(height: 1, color: border, indent: 62, endIndent: 14),
                     _settingsRow(
                       icon: Icons.music_note_rounded,
                       iconBg: const Color(0xFF8B5CF6),
@@ -595,9 +463,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       textMuted: textMuted,
                       onTap: () => AlarmSoundSheet.show(context),
                     ),
-                    Divider(height: 1, color: border, indent: 64, endIndent: 16),
+                    Divider(height: 1, color: border, indent: 62, endIndent: 14),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                       child: Column(
                         children: [
                           Row(
@@ -612,7 +480,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'نموذج قراءة علب الدواء (أوفلاين)',
+                                      'قراءة علب الدواء (أوفلاين)',
                                       style: TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w700,
@@ -622,8 +490,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     const SizedBox(height: 2),
                                     Text(
                                       _ocrReady
-                                          ? 'مثبّت وجاهز بدون إنترنت (عربي + إنجليزي)'
-                                          : 'غير محمّل بعد (~12.8 MB لمرة واحدة)',
+                                          ? 'مثبّت وجاهز بدون إنترنت'
+                                          : 'غير محمّل بعد (~12.8 MB)',
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: textMuted,
@@ -648,22 +516,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 )
                               else
                                 FilledButton(
-                                  onPressed: _downloadingOcr ? null : _downloadOcrModels,
+                                  onPressed: _downloadingOcr
+                                      ? null
+                                      : _downloadOcrModels,
                                   style: FilledButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
-                                      vertical: 8,
+                                      vertical: 7,
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(11),
                                     ),
                                   ),
-                                  child: const Text('تحميل', style: TextStyle(fontSize: 13)),
+                                  child: const Text(
+                                    'تحميل',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
                                 ),
                             ],
                           ),
                           if (_downloadingOcr) ...[
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             LinearProgressIndicator(
                               value: _ocrProgress > 0 ? _ocrProgress : null,
                               borderRadius: BorderRadius.circular(6),
@@ -675,196 +548,156 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // 5. Updates (Manual Download Only — Never Auto-Downloads!)
-              _groupLabel('تحديثات التطبيق', textMuted),
+              // 3. Updates & Privacy (Unified Clean Grouped Card)
+              _groupLabel('التطبيق والخصوصية', textMuted),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   color: surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: border),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        _iconBadge(
-                          Icons.system_update_rounded,
-                          const Color(0xFF10B981),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Text(
-                                'الإصدار الحالي ${AppVersion.displayLabel}',
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: textPrimary,
+                              _iconBadge(
+                                Icons.system_update_rounded,
+                                const Color(0xFF10B981),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'التحديثات (${AppVersion.displayLabel})',
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      up.isLatestAlreadyDownloaded &&
+                                              up.readyUpdate != null
+                                          ? 'الإصدار v${up.readyUpdate!.versionName} جاهز للتثبيت'
+                                          : (up.statusMessage ??
+                                              (up.latestVersionChecked != null
+                                                  ? 'آخر إصدار: v${up.latestVersionChecked}'
+                                                  : 'اضغط للتحقق من وجود تحديث')),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: up.hasUpdate
+                                            ? AppPalette.primaryBlue
+                                            : textMuted,
+                                        fontWeight: up.hasUpdate
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              Text(
-                                up.latestVersionChecked != null
-                                    ? 'آخر إصدار متاح: v${up.latestVersionChecked}'
-                                    : 'التنزيل يدوي بالكامل عند رغبتك فقط',
-                                style: TextStyle(fontSize: 12, color: textMuted),
-                              ),
+                              const SizedBox(width: 8),
+                              if (up.isLatestAlreadyDownloaded &&
+                                  up.readyUpdate != null)
+                                FilledButton(
+                                  onPressed: up.installing
+                                      ? null
+                                      : up.installReadyUpdate,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF1B8A5A),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'تثبيت',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                )
+                              else if (available != null && !up.downloading)
+                                FilledButton(
+                                  onPressed: up.downloadOrInstallUpdate,
+                                  style: FilledButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    available.formattedSize.isNotEmpty
+                                        ? 'تنزيل (${available.formattedSize})'
+                                        : 'تنزيل',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                )
+                              else
+                                OutlinedButton(
+                                  onPressed: (up.checking || up.downloading)
+                                      ? null
+                                      : () => up.checkForUpdates(manual: true),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                  ),
+                                  child: up.checking
+                                      ? const SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Text(
+                                          'تحقق',
+                                          style: TextStyle(fontSize: 12.5),
+                                        ),
+                                ),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                    if (up.isLatestAlreadyDownloaded && up.readyUpdate != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppPalette.pricePillBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              color: AppPalette.pricePillText,
-                              size: 19,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'التحديث v${up.readyUpdate!.versionName} محمّل وجاهز للتثبيت في أي وقت',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppPalette.pricePillText,
-                                ),
-                              ),
+                          if (up.downloading) ...[
+                            const SizedBox(height: 10),
+                            LinearProgressIndicator(
+                              value: up.downloadProgress > 0
+                                  ? up.downloadProgress
+                                  : null,
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ],
-                        ),
-                      ),
-                    ] else if (up.statusMessage != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        up.statusMessage!,
-                        style: TextStyle(
-                          fontSize: 12.8,
-                          color: up.hasUpdate ? AppPalette.primaryBlue : textMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                    if (up.downloading) ...[
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: up.downloadProgress > 0 ? up.downloadProgress : null,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: (up.checking || up.downloading)
-                                ? null
-                                : () => up.checkForUpdates(manual: true),
-                            icon: up.checking
-                                ? const SizedBox(
-                                    width: 15,
-                                    height: 15,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('التحقق من التحديث'),
-                          ),
-                        ),
-                        if (up.isLatestAlreadyDownloaded && up.readyUpdate != null) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: up.installing ? null : up.installReadyUpdate,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF1B8A5A),
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: const Icon(Icons.install_mobile_rounded, size: 18),
-                              label: const Text('تثبيت الآن'),
-                            ),
-                          ),
-                        ] else if (available != null) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: up.downloading ? null : up.downloadOrInstallUpdate,
-                              icon: const Icon(Icons.download_rounded, size: 18),
-                              label: Text(
-                                available.formattedSize.isNotEmpty
-                                    ? 'تنزيل (${available.formattedSize})'
-                                    : 'تنزيل التحديث',
-                              ),
-                            ),
-                          ),
                         ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // 6. Sharing & Privacy (Clean Grouped List)
-              _groupLabel('المشاركة والخصوصية', textMuted),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border),
-                ),
-                child: Column(
-                  children: [
-                    _settingsRow(
-                      icon: Icons.share_rounded,
-                      iconBg: const Color(0xFF3B82F6),
-                      title: 'مشاركة رابط تحميل التطبيق',
-                      subtitle: 'أرسل رابط أحدث إصدار لأصدقائك',
-                      textPrimary: textPrimary,
-                      textMuted: textMuted,
-                      onTap: _shareApp,
-                      trailing: IconButton(
-                        tooltip: 'نسخ الرابط',
-                        icon: const Icon(
-                          Icons.copy_rounded,
-                          size: 19,
-                          color: AppPalette.primaryBlue,
-                        ),
-                        onPressed: () {
-                          Clipboard.setData(
-                            ClipboardData(text: AppVersion.directDownloadLink),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('تم نسخ رابط تحميل التطبيق')),
-                          );
-                        },
                       ),
                     ),
-                    Divider(height: 1, color: border, indent: 64, endIndent: 16),
+                    Divider(height: 1, color: border, indent: 62, endIndent: 14),
                     _settingsRow(
                       icon: Icons.policy_rounded,
                       iconBg: const Color(0xFF6366F1),
                       title: 'سياسة الخصوصية ومصادر البيانات',
-                      subtitle: 'التطبيق آمن تمامًا وبياناته من مكتبة أدوية مصرية عامة',
+                      subtitle: 'التطبيق آمن وبياناته من مكتبة أدوية مصرية عامة',
                       textPrimary: textPrimary,
                       textMuted: textMuted,
                       onTap: _showPrivacyPolicy,
@@ -872,9 +705,126 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
+
+              // 4. Contact Us & Custom App Dev (Clean Compact Card, ONE WhatsApp Button!)
+              _groupLabel('تواصل معنا', textMuted),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: _whatsappGreen.withValues(alpha: isDark ? 0.35 : 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [_whatsappGreen, _whatsappDark],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.chat_rounded,
+                            color: Colors.white,
+                            size: 21,
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'تطوير وبرمجة التطبيقات',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  _whatsappPhoneDisplay,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? const Color(0xFF6EE7B7)
+                                        : _whatsappDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'نسخ الرقم',
+                          onPressed: () {
+                            Clipboard.setData(
+                              const ClipboardData(text: _whatsappPhoneDisplay),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم نسخ الرقم $_whatsappPhoneDisplay'),
+                              ),
+                            );
+                          },
+                          icon: Icon(Icons.copy_rounded, size: 18, color: textMuted),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'متاح طلب تصميم وبرمجة أي تطبيق بأي فكرة باحترافية عالية (أندرويد / آيفون / ويب).',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: textMuted,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 11),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _openWhatsApp,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _whatsappDark,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        icon: const Icon(Icons.chat_bubble_rounded, size: 18),
+                        label: const Text(
+                          'تواصل عبر واتساب',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 22),
 
-              // 7. Subtle Centered Copyright Footer
+              // 5. Centered Copyright Footer
               Column(
                 children: [
                   Divider(color: border, indent: 56, endIndent: 56),
@@ -904,7 +854,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 12.5,
           fontWeight: FontWeight.w800,
           color: muted,
         ),
@@ -914,13 +864,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _iconBadge(IconData icon, Color bg) {
     return Container(
-      width: 38,
-      height: 38,
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
-        color: bg.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(11),
+        color: bg.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icon, color: bg, size: 20),
+      child: Icon(icon, color: bg, size: 19),
     );
   }
 
@@ -932,13 +882,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Color textPrimary,
     required Color textMuted,
     required VoidCallback onTap,
-    Widget? trailing,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
           children: [
             _iconBadge(icon, iconBg),
@@ -963,59 +912,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
-            trailing ?? Icon(Icons.chevron_left_rounded, color: textMuted, size: 21),
+            Icon(Icons.chevron_left_rounded, color: textMuted, size: 20),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _themeOption({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-    required Color surfaceAlt,
-    required Color border,
-    required Color textPrimary,
-    required Color textMuted,
-  }) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppPalette.primaryBlue.withValues(alpha: 0.16)
-                : surfaceAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? AppPalette.primaryBlue : border,
-              width: selected ? 1.8 : 1,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: selected ? AppPalette.primaryBlue : textMuted,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? AppPalette.primaryBlue : textPrimary,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

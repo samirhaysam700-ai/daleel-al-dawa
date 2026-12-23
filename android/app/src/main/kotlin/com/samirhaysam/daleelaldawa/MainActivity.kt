@@ -228,6 +228,37 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "prepareShareApk" -> {
+                    val fileName = call.argument<String>("fileName") ?: "daleel-al-dawa.apk"
+                    Thread {
+                        try {
+                            val srcFile = File(applicationInfo.sourceDir)
+                            if (!srcFile.exists()) {
+                                runOnUiThread { result.success(null) }
+                                return@Thread
+                            }
+                            val shareDir = File(cacheDir, "share_plus")
+                            if (!shareDir.exists()) shareDir.mkdirs()
+                            shareDir.listFiles()?.forEach { f ->
+                                if (f.name != fileName && f.name.endsWith(".apk")) {
+                                    try { f.delete() } catch (_: Exception) {}
+                                }
+                            }
+                            val outFile = File(shareDir, fileName)
+                            if (!outFile.exists() || outFile.length() != srcFile.length()) {
+                                srcFile.inputStream().use { input ->
+                                    outFile.outputStream().use { output ->
+                                        input.copyTo(output, 65536)
+                                    }
+                                }
+                            }
+                            runOnUiThread { result.success(outFile.absolutePath) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("SHARE_APK_ERR", e.message, null) }
+                        }
+                    }.start()
+                }
+
                 "getInstalledApkInfo" -> {
                     Thread {
                         try {
