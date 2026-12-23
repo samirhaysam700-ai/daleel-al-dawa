@@ -51,6 +51,11 @@ class MainActivity : FlutterActivity() {
     @Volatile private var pendingInstallFromNotification = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashScreenView ->
+                splashScreenView.remove()
+            }
+        }
         super.onCreate(savedInstanceState)
         AlarmScheduler.ensureNotificationChannels(this)
         handleUpdateNotificationIntent(intent)

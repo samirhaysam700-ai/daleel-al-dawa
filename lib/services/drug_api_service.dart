@@ -6,6 +6,28 @@ import 'package:http/http.dart' as http;
 import '../models/drug.dart';
 import 'ocr_service.dart';
 
+class AlternativesSearchResult {
+  final Drug sourceDrug;
+  final String activeLabel;
+  final String searchQueryUsed;
+  final List<Drug> alternatives;
+  final int page;
+  final int totalResults;
+  final bool hasNext;
+  final bool usedFallback;
+
+  const AlternativesSearchResult({
+    required this.sourceDrug,
+    required this.activeLabel,
+    required this.searchQueryUsed,
+    required this.alternatives,
+    required this.page,
+    required this.totalResults,
+    required this.hasNext,
+    this.usedFallback = false,
+  });
+}
+
 class DrugApiService {
   static const String _baseUrl = 'https://eg-drugs-api.mahmoudfalous.workers.dev';
 
@@ -231,6 +253,173 @@ class DrugApiService {
     }
 
     return primary;
+  }
+
+  /// Extracts normalized individual active ingredients from a drug's active field.
+  static List<String> extractActiveIngredients(String active) {
+    final cleaned = active
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\b\d+(\.\d+)?\s*(%|mg|ml|gm|g|mcg|iu)\b', caseSensitive: false), ' ')
+        .trim();
+    if (cleaned.isEmpty) return const [];
+    final parts = cleaned
+        .split(RegExp(r'[+,/&;]+'))
+        .map((p) => p.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((p) => p.length >= 3)
+        .toList();
+    return parts;
+  }
+
+  /// Extracts a clean base token from the drug name when active ingredient is missing
+  /// (e.g. "noradrenaline 2mg/ml 50 amp (vitaris)" -> "noradrenaline").
+  static String buildFallbackQueryForDrug(Drug drug) {
+    final source = drug.name.isNotEmpty ? drug.name : drug.arabic;
+    var cleaned = source
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\b\d+(\.\d+)?\s*(%|mg|ml|gm|g|mcg|iu|tab|tabs|cap|caps|amp|vial|مجم|مل|جم|قرص|اقراص|أقراص|امبولة|أمبولة)?\b', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'[^\p{L}\s\-]+', unicode: true), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final tokens = cleaned
+        .split(' ')
+        .map((t) => t.trim())
+        .where((t) => t.length >= 3 && !_noiseWords.contains(t.toLowerCase()))
+        .toList();
+    if (tokens.isEmpty) return drug.displayName;
+    return tokens.first;
+  }
+
+  /// Searches real alternatives for a drug:
+  /// 1) Exact active ingredient match (excluding the exact same drug ID).
+  /// 2) Smart fallback for parenthetical or multi-ingredient actives.
+  /// 3) Clean name-based fallback if the DB record has an empty active field.
+  Future<AlternativesSearchResult> searchAlternatives(
+    Drug drug, {
+    int page = 1,
+    int limit = 25,
+    String? overrideQuery,
+  }) async {
+    final activeRaw = drug.active.trim();
+    final activeLabel = activeRaw.isNotEmpty
+        ? activeRaw
+        : buildFallbackQueryForDrug(drug);
+
+    // Continuation page for an already-selected query
+    if (page > 1 && overrideQuery != null && overrideQuery.isNotEmpty) {
+      final resp = await _rawSearch(overrideQuery, page: page, limit: limit);
+      final filtered = resp.results.where((d) => d.id != drug.id).toList();
+      return AlternativesSearchResult(
+        sourceDrug: drug,
+        activeLabel: activeLabel,
+        searchQueryUsed: overrideQuery,
+        alternatives: filtered,
+        page: resp.page,
+        totalResults: math.max(0, resp.totalResults - 1),
+        hasNext: resp.hasNext && filtered.isNotEmpty,
+      );
+    }
+
+    // 1. Primary exact active ingredient search
+    if (activeRaw.isNotEmpty) {
+      final exact = await _rawSearch(activeRaw, page: 1, limit: limit);
+      final exactAlts = exact.results.where((d) => d.id != drug.id).toList();
+      if (exactAlts.length >= 2 || exact.hasNext) {
+        return AlternativesSearchResult(
+          sourceDrug: drug,
+          activeLabel: activeRaw,
+          searchQueryUsed: activeRaw,
+          alternatives: exactAlts,
+          page: 1,
+          totalResults: math.max(exactAlts.length, exact.totalResults - (exact.results.any((d) => d.id == drug.id) ? 1 : 0)),
+          hasNext: exact.hasNext,
+        );
+      }
+
+      // 2. Smart fallback: cleaned active without parentheses & component overlap
+      final parts = extractActiveIngredients(activeRaw);
+      final collected = <int, Drug>{};
+      for (final d in exactAlts) {
+        collected[d.id] = d;
+      }
+
+      final cleanedJoined = parts.join('+');
+      if (cleanedJoined.isNotEmpty &&
+          cleanedJoined.toLowerCase() != activeRaw.toLowerCase()) {
+        try {
+          final rClean = await _rawSearch(cleanedJoined, page: 1, limit: limit);
+          for (final d in rClean.results) {
+            if (d.id != drug.id) collected[d.id] = d;
+          }
+        } catch (_) {}
+      }
+
+      if (collected.length < 3 && parts.isNotEmpty) {
+        // Search using the most specific active components and rank by overlap
+        final sortedParts = List<String>.from(parts)
+          ..sort((a, b) => b.length.compareTo(a.length));
+        for (final part in sortedParts.take(2)) {
+          try {
+            final rPart = await _rawSearch(part, page: 1, limit: 40);
+            for (final d in rPart.results) {
+              if (d.id != drug.id) collected[d.id] = d;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (collected.isNotEmpty) {
+        final lowerParts = parts.map((p) => p.toLowerCase()).toList();
+        final ranked = collected.values.toList()
+          ..sort((a, b) {
+            final aAct = a.active.toLowerCase();
+            final bAct = b.active.toLowerCase();
+            final aExact = aAct == activeRaw.toLowerCase() ? 1 : 0;
+            final bExact = bAct == activeRaw.toLowerCase() ? 1 : 0;
+            if (aExact != bExact) return bExact.compareTo(aExact);
+            final aHits = lowerParts.where((p) => aAct.contains(p)).length;
+            final bHits = lowerParts.where((p) => bAct.contains(p)).length;
+            if (aHits != bHits) return bHits.compareTo(aHits);
+            final ap = a.priceValue ?? 999999;
+            final bp = b.priceValue ?? 999999;
+            return ap.compareTo(bp);
+          });
+        return AlternativesSearchResult(
+          sourceDrug: drug,
+          activeLabel: activeRaw,
+          searchQueryUsed: activeRaw,
+          alternatives: ranked,
+          page: 1,
+          totalResults: ranked.length,
+          hasNext: false,
+          usedFallback: exactAlts.length < ranked.length,
+        );
+      }
+
+      return AlternativesSearchResult(
+        sourceDrug: drug,
+        activeLabel: activeRaw,
+        searchQueryUsed: activeRaw,
+        alternatives: exactAlts,
+        page: 1,
+        totalResults: exactAlts.length,
+        hasNext: false,
+      );
+    }
+
+    // 3. Fallback when drug.active is empty (e.g., Noradrenaline)
+    final fallbackQ = buildFallbackQueryForDrug(drug);
+    final resp = await searchDrugs(fallbackQ, page: 1, limit: limit);
+    final alts = resp.results.where((d) => d.id != drug.id).toList();
+    return AlternativesSearchResult(
+      sourceDrug: drug,
+      activeLabel: fallbackQ,
+      searchQueryUsed: fallbackQ,
+      alternatives: alts,
+      page: 1,
+      totalResults: math.max(alts.length, resp.totalResults - (resp.results.any((d) => d.id == drug.id) ? 1 : 0)),
+      hasNext: resp.hasNext && alts.isNotEmpty,
+      usedFallback: true,
+    );
   }
 
   Future<Drug?> lookupByBarcode(String barcode) async {

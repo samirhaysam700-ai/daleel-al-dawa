@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -8,8 +9,9 @@ import '../services/ad_service.dart';
 import '../theme/app_theme.dart';
 
 /// Policy-compliant anchored adaptive banner ad widget.
-/// Gracefully collapses to zero height if offline or if no ad fill is available,
-/// with clear visual separation from app navigation controls.
+/// Waits for MobileAds SDK initialization, retries automatically with backoff
+/// on transient fill/network errors, retries on app resume if unloaded,
+/// and hides cleanly when the soft keyboard is visible.
 class AdBannerWidget extends StatefulWidget {
   const AdBannerWidget({super.key});
 
@@ -17,29 +19,59 @@ class AdBannerWidget extends StatefulWidget {
   State<AdBannerWidget> createState() => _AdBannerWidgetState();
 }
 
-class _AdBannerWidgetState extends State<AdBannerWidget> {
+class _AdBannerWidgetState extends State<AdBannerWidget>
+    with WidgetsBindingObserver {
+  static const List<int> _retryDelaysSec = [10, 25, 60, 120];
+
   BannerAd? _bannerAd;
   bool _isLoaded = false;
-  bool _loadingStarted = false;
+  bool _isLoading = false;
+  int _retryCount = 0;
+  Timer? _retryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loadingStarted) {
-      _loadingStarted = true;
+    if (!_isLoaded && !_isLoading && _retryTimer == null) {
+      _loadAd();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isLoaded && !_isLoading) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      _retryCount = 0;
       _loadAd();
     }
   }
 
   Future<void> _loadAd() async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (kIsWeb || !Platform.isAndroid || _isLoading || !mounted) return;
+    _isLoading = true;
     try {
-      final width = MediaQuery.of(context).size.width.truncate();
+      await AdService.ensureInitialized();
+      if (!mounted) {
+        _isLoading = false;
+        return;
+      }
+
+      final width = MediaQuery.sizeOf(context).width.truncate();
       final adaptiveSize = width > 0
           ? await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width)
           : null;
       final size = adaptiveSize ?? AdSize.banner;
-      if (!mounted) return;
+      if (!mounted) {
+        _isLoading = false;
+        return;
+      }
 
       final banner = BannerAd(
         adUnitId: AdService.bannerAdUnitId,
@@ -47,34 +79,56 @@ class _AdBannerWidgetState extends State<AdBannerWidget> {
         size: size,
         listener: BannerAdListener(
           onAdLoaded: (ad) {
+            _isLoading = false;
+            _retryCount = 0;
+            AdService.recordLoaded();
             if (!mounted) {
               ad.dispose();
               return;
             }
             setState(() {
+              _bannerAd?.dispose();
               _bannerAd = ad as BannerAd;
               _isLoaded = true;
             });
           },
-          onAdFailedToLoad: (ad, _) {
+          onAdFailedToLoad: (ad, error) {
+            _isLoading = false;
             ad.dispose();
-            if (mounted) {
-              setState(() {
-                _bannerAd = null;
-                _isLoaded = false;
-              });
-            }
+            AdService.recordFailure(error.code, error.message);
+            if (!mounted) return;
+            setState(() {
+              _bannerAd = null;
+              _isLoaded = false;
+            });
+            _scheduleRetry();
           },
         ),
       );
       await banner.load();
-    } catch (_) {
-      // Fail silently if offline or SDK unavailable
+    } catch (e) {
+      _isLoading = false;
+      AdService.recordFailure(-1, e.toString());
+      if (mounted) _scheduleRetry();
     }
+  }
+
+  void _scheduleRetry() {
+    if (_retryCount >= _retryDelaysSec.length || !mounted) return;
+    final delaySec = _retryDelaysSec[_retryCount++];
+    _retryTimer?.cancel();
+    _retryTimer = Timer(Duration(seconds: delaySec), () {
+      _retryTimer = null;
+      if (mounted && !_isLoaded) {
+        _loadAd();
+      }
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _retryTimer?.cancel();
     _bannerAd?.dispose();
     super.dispose();
   }
@@ -82,7 +136,10 @@ class _AdBannerWidgetState extends State<AdBannerWidget> {
   @override
   Widget build(BuildContext context) {
     final ad = _bannerAd;
-    if (!_isLoaded || ad == null) return const SizedBox.shrink();
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (!_isLoaded || ad == null || keyboardOpen) {
+      return const SizedBox.shrink();
+    }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppPalette.darkNavBg : AppPalette.lightNavBg;

@@ -348,81 +348,105 @@ class _DaleelAlDawaAppState extends State<DaleelAlDawaApp>
                       }
                     },
                   )
-                : Scaffold(
+                : Builder(
                     key: const ValueKey('home'),
-                    body: IndexedStack(
-                      index: _tabIndex,
-                      children: [
-                        SearchScreen(
-                          storage: _storage,
-                          externalQuery: _externalQuery,
-                          onSearchAlternatives: _jumpToSearch,
+                    builder: (homeCtx) {
+                      final keyboardOpen =
+                          MediaQuery.viewInsetsOf(homeCtx).bottom > 0;
+                      return Scaffold(
+                        extendBody: false,
+                        body: IndexedStack(
+                          index: _tabIndex,
+                          children: [
+                            SearchScreen(
+                              storage: _storage,
+                              externalQuery: _externalQuery,
+                              onSearchAlternatives: _jumpToSearch,
+                            ),
+                            DosesScreen(
+                              storage: _storage,
+                              onActiveCountChanged: (cnt) {
+                                if (mounted && cnt != _activeDosesCount) {
+                                  setState(() => _activeDosesCount = cnt);
+                                }
+                              },
+                            ),
+                            SettingsScreen(
+                              updater: _updater,
+                              themeService: _themeService,
+                            ),
+                          ],
                         ),
-                        DosesScreen(
-                          storage: _storage,
-                          onActiveCountChanged: (cnt) {
-                            if (mounted && cnt != _activeDosesCount) {
-                              setState(() => _activeDosesCount = cnt);
-                            }
-                          },
-                        ),
-                        SettingsScreen(
-                          updater: _updater,
-                          themeService: _themeService,
-                        ),
-                      ],
-                    ),
-                    bottomNavigationBar: AnimatedBuilder(
-                      animation: _updater,
-                      builder: (_, __) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const AdBannerWidget(),
-                          NavigationBar(
-                            selectedIndex: _tabIndex,
-                            onDestinationSelected: (i) => setState(() => _tabIndex = i),
-                            destinations: [
-                              const NavigationDestination(
-                                icon: Icon(Icons.search_rounded),
-                                label: 'الرئيسية',
+                        bottomNavigationBar: keyboardOpen
+                            ? null
+                            : AnimatedBuilder(
+                                animation: _updater,
+                                builder: (_, __) => Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const AdBannerWidget(),
+                                    NavigationBar(
+                                      selectedIndex: _tabIndex,
+                                      onDestinationSelected: (i) =>
+                                          setState(() => _tabIndex = i),
+                                      destinations: [
+                                        const NavigationDestination(
+                                          icon: Icon(Icons.search_rounded),
+                                          label: 'الرئيسية',
+                                        ),
+                                        NavigationDestination(
+                                          icon: Badge(
+                                            isLabelVisible:
+                                                _activeDosesCount > 0,
+                                            backgroundColor:
+                                                AppPalette.waitingAccent,
+                                            label: Text('$_activeDosesCount'),
+                                            child: const Icon(
+                                              Icons.medication_liquid_outlined,
+                                            ),
+                                          ),
+                                          selectedIcon: Badge(
+                                            isLabelVisible:
+                                                _activeDosesCount > 0,
+                                            backgroundColor:
+                                                AppPalette.waitingAccent,
+                                            label: Text('$_activeDosesCount'),
+                                            child: const Icon(
+                                              Icons.medication_liquid_rounded,
+                                            ),
+                                          ),
+                                          label: 'جرعتي',
+                                        ),
+                                        NavigationDestination(
+                                          icon: Badge(
+                                            isLabelVisible: _updater.hasUpdate,
+                                            backgroundColor:
+                                                _updater.hasReadyUpdate
+                                                    ? AppPalette.takenAccent
+                                                    : null,
+                                            child: const Icon(
+                                              Icons.settings_outlined,
+                                            ),
+                                          ),
+                                          selectedIcon: Badge(
+                                            isLabelVisible: _updater.hasUpdate,
+                                            backgroundColor:
+                                                _updater.hasReadyUpdate
+                                                    ? AppPalette.takenAccent
+                                                    : null,
+                                            child: const Icon(
+                                              Icons.settings_rounded,
+                                            ),
+                                          ),
+                                          label: 'الإعدادات',
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                              NavigationDestination(
-                                icon: Badge(
-                                  isLabelVisible: _activeDosesCount > 0,
-                                  backgroundColor: AppPalette.waitingAccent,
-                                  label: Text('$_activeDosesCount'),
-                                  child: const Icon(Icons.medication_liquid_outlined),
-                                ),
-                                selectedIcon: Badge(
-                                  isLabelVisible: _activeDosesCount > 0,
-                                  backgroundColor: AppPalette.waitingAccent,
-                                  label: Text('$_activeDosesCount'),
-                                  child: const Icon(Icons.medication_liquid_rounded),
-                                ),
-                                label: 'جرعتي',
-                              ),
-                              NavigationDestination(
-                                icon: Badge(
-                                  isLabelVisible: _updater.hasUpdate,
-                                  backgroundColor: _updater.hasReadyUpdate
-                                      ? AppPalette.takenAccent
-                                      : null,
-                                  child: const Icon(Icons.settings_outlined),
-                                ),
-                                selectedIcon: Badge(
-                                  isLabelVisible: _updater.hasUpdate,
-                                  backgroundColor: _updater.hasReadyUpdate
-                                      ? AppPalette.takenAccent
-                                      : null,
-                                  child: const Icon(Icons.settings_rounded),
-                                ),
-                                label: 'الإعدادات',
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                      );
+                    },
                   ),
           ),
         ),

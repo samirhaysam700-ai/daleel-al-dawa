@@ -13,20 +13,49 @@ class AdService {
   static const String _testAndroidBannerUnitId =
       'ca-app-pub-3940256099942544/6300978111';
 
+  static Future<void>? _initFuture;
   static bool _initialized = false;
+  static bool lastLoaded = false;
+  static int? lastErrorCode;
+  static String? lastErrorMessage;
 
   static String get bannerAdUnitId {
     if (kDebugMode) return _testAndroidBannerUnitId;
     return _prodAndroidBannerUnitId;
   }
 
-  static Future<void> initialize() async {
-    if (_initialized || kIsWeb || !Platform.isAndroid) return;
+  /// Starts MobileAds SDK initialization and caches the future so widgets
+  /// can reliably await SDK readiness before requesting their first banner.
+  static Future<void> initialize() => ensureInitialized();
+
+  static Future<void> ensureInitialized() {
+    if (_initialized || kIsWeb || !Platform.isAndroid) {
+      return Future<void>.value();
+    }
+    return _initFuture ??= _doInitialize();
+  }
+
+  static Future<void> _doInitialize() async {
     try {
       await MobileAds.instance.initialize();
       _initialized = true;
-    } catch (_) {
-      // Never block or crash app startup if ads SDK fails to initialize offline
+    } catch (e) {
+      _initFuture = null;
+      lastErrorMessage = e.toString();
+      debugPrint('[AdService] MobileAds.initialize failed: $e');
     }
+  }
+
+  static void recordLoaded() {
+    lastLoaded = true;
+    lastErrorCode = null;
+    lastErrorMessage = null;
+  }
+
+  static void recordFailure(int code, String message) {
+    lastLoaded = false;
+    lastErrorCode = code;
+    lastErrorMessage = message;
+    debugPrint('[AdService] Banner failed to load (code=$code): $message');
   }
 }

@@ -109,6 +109,12 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    precacheImage(const AssetImage('assets/images/app_logo_circle.png'), context);
+  }
+
+  @override
   void dispose() {
     _navTimer?.cancel();
     _introCtrl.dispose();

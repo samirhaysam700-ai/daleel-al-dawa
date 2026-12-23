@@ -47,6 +47,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
     final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
 
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AnimatedBuilder(
@@ -106,10 +108,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ),
               ],
             ),
-            bottomNavigationBar: const SafeArea(
-              top: false,
-              child: AdBannerWidget(),
-            ),
+            bottomNavigationBar: keyboardOpen
+                ? null
+                : const SafeArea(
+                    top: false,
+                    child: AdBannerWidget(),
+                  ),
             body: Column(
               children: [
                 if (all.isNotEmpty)

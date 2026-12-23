@@ -9,6 +9,7 @@ import '../services/local_storage_service.dart';
 import '../services/smart_dosage_engine.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ad_banner_widget.dart';
+import 'alternatives_screen.dart';
 import 'medication_form_screen.dart';
 
 class DrugDetailScreen extends StatefulWidget {
@@ -99,6 +100,18 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
     );
   }
 
+  void _openAlternatives() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AlternativesScreen(
+          sourceDrug: widget.drug,
+          storage: widget.storage,
+          onSearchAlternatives: widget.onSearchAlternatives,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final drug = widget.drug;
@@ -107,14 +120,17 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
     final border = isDark ? AppPalette.darkBorder : AppPalette.lightBorder;
     final textPrimary = isDark ? AppPalette.darkText : AppPalette.lightText;
     final textMuted = isDark ? AppPalette.darkMuted : AppPalette.lightMuted;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        bottomNavigationBar: const SafeArea(
-          top: false,
-          child: AdBannerWidget(),
-        ),
+        bottomNavigationBar: keyboardOpen
+            ? null
+            : const SafeArea(
+                top: false,
+                child: AdBannerWidget(),
+              ),
         body: AnimatedBuilder(
           animation: widget.storage,
           builder: (context, _) {
@@ -290,8 +306,42 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                               _heroChip(Icons.science_rounded, drug.active, ltr: true, fullWidth: true),
                             ],
 
-                            // Quick Add to Smart Dose Reminder (Joraa) CTA right from Drug Details!
+                            // Prominent Top Search Alternatives CTA (immediately visible!)
                             const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _openAlternatives,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF10B981),
+                                  foregroundColor: Colors.white,
+                                  elevation: 3,
+                                  shadowColor: Colors.black.withValues(alpha: 0.25),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 13,
+                                    horizontal: 16,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.compare_arrows_rounded, size: 22),
+                                label: Text(
+                                  drug.active.isNotEmpty
+                                      ? 'البحث عن بدائل بنفس المادة الفعالة'
+                                      : 'البحث عن بدائل مشابهة',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Quick Add to Smart Dose Reminder (Joraa) CTA right from Drug Details!
+                            const SizedBox(height: 10),
                             Builder(
                               builder: (_) {
                                 final smart = SmartDosageEngine.analyze(drug);
@@ -472,30 +522,28 @@ class _DrugDetailScreenState extends State<DrugDetailScreen> {
                           ),
                         ),
 
-                      // Alternatives CTA
-                      if (drug.active.isNotEmpty)
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              widget.onSearchAlternatives(drug.active);
-                            },
-                            icon: const Icon(Icons.compare_arrows_rounded),
-                            label: const Text(
-                              'عرض البدائل بنفس المادة الفعالة',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppPalette.primaryBlue,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
+                      // Alternatives CTA (also accessible at bottom)
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _openAlternatives,
+                          icon: const Icon(Icons.compare_arrows_rounded),
+                          label: Text(
+                            drug.active.isNotEmpty
+                                ? 'عرض البدائل بنفس المادة الفعالة'
+                                : 'البحث عن بدائل مشابهة',
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
                             ),
                           ),
                         ),
+                      ),
 
                       const SizedBox(height: 14),
                       Text(

@@ -61,4 +61,20 @@ void main() {
     expect(AppUpdateService.compareSemVer('v1.0.0', '1.0.0'), equals(0));
     expect(AppUpdateService.compareSemVer('1.0.0', '1.0.1'), lessThan(0));
   });
+
+  test('Alternatives helpers extract active ingredients and fallback queries cleanly', () {
+    expect(
+      DrugApiService.extractActiveIngredients('caffeine+paracetamol(acetaminophen)'),
+      ['caffeine', 'paracetamol'],
+    );
+    final noActiveDrug = Drug.fromJson({
+      'id': 100,
+      'name': 'noradrenaline 2mg/ml 50 amp (vitaris)',
+      'arabic': 'نور ادرينالين 2مجم/مل 50 امبولة (فيتاريس)',
+      'active': '',
+      'company': 'vitaris',
+      'price': '2360',
+    });
+    expect(DrugApiService.buildFallbackQueryForDrug(noActiveDrug), 'noradrenaline');
+  });
 }
